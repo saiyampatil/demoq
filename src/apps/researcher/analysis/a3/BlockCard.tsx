@@ -84,8 +84,8 @@ function EditableLines({ b, selectedLine, onOpenLine, acts, editing, cite }: { b
 type Cite = { showNumbers?: boolean; onSources?: (l: Line) => void }
 
 function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implications, studyId, cite }: { b: Block; selectedLine?: string; onOpenLine?: (l: Line) => void; acts: BlockActs; editing: boolean; preview?: boolean; implications: string; studyId: string; cite: Cite }) {
-  const parts: PartKey[] = ['study', 'who', 'found', 'firm']
   const mine = b.draft === 'mine'
+  const parts: PartKey[] = ['study', 'who', 'found', 'firm']
   return (
     <div className="flex flex-col gap-4" data-testid="exec-body">
       {b.missing && b.missing.some((m) => m !== 'decision') && !preview && (
@@ -109,19 +109,19 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
           })}
         </div>
       ) : mine ? (
-        <div className="flex flex-col gap-3">
-          {parts.map((k) => {
-            const line = b.lines.find((l) => l.part === k)
-            const text = line?.text ?? ''
-            const problems = text ? checkLine({ text, tag: 'Analysis', source: { type: 'mine' } }) : []
+        <div className="flex flex-col gap-1">
+          {(() => {
+            const text = b.lines.map((l) => l.text).join(' ')
+            // The Researcher's own summary is one piece of writing. Each sentence is checked on its own against the same rules.
+            const problems = text.split(/(?<=[.!?])\s+/).filter(Boolean).flatMap((t) => checkLine({ text: t, tag: 'Analysis', source: { type: 'mine' } }, { maxWords: 40 }).slice(0, 1))
             return (
-              <div key={k} className="flex flex-col gap-1">
-                <label htmlFor={`mine-${k}`} className="text-xs font-medium text-graphite">{PART_LABEL[k]}</label>
-                {preview ? <p className="text-sm text-ink">{text}</p> : <MineField id={`mine-${k}`} value={text} onSave={(t) => acts.mine(k, t)} />}
+              <>
+                <label htmlFor="mine-summary" className="text-[13px] font-medium text-graphite">Executive summary</label>
+                {preview ? <p className="text-[17px] leading-[1.6] text-ink">{text}</p> : <MineField id="mine-summary" value={text} onSave={(t) => acts.mine('study', t)} />}
                 {problems.length > 0 && !preview && <p className="text-xs text-negative-fg" role="alert">{problems[0]}</p>}
-              </div>
+              </>
             )
-          })}
+          })()}
         </div>
       ) : (
         parts.map((k) => {
@@ -135,7 +135,7 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
           )
         })
       )}
-      {(!preview || implications.trim()) && (
+      {!mine && (!preview || implications.trim()) && (
         <div className="rounded-sm border border-pending-line bg-pending-bg p-3" data-testid="implications">
           <label htmlFor="impl" className="text-xs font-semibold tracking-wide text-pending-fg uppercase">Researcher’s implications · written by you, not AI</label>
           {preview ? <p className="mt-1 text-sm text-ink">{implications}</p> : <ImplField value={implications} onSave={acts.implications} />}
@@ -147,7 +147,7 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
 
 function MineField({ id, value, onSave }: { id: string; value: string; onSave: (t: string) => void }) {
   const [v, setV] = useState(value)
-  return <textarea id={id} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onSave(v)} rows={2} placeholder="Write this part yourself." className="rounded-sm border border-mist-strong bg-surface p-2 text-sm" />
+  return <textarea id={id} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onSave(v)} rows={12} placeholder="Write your executive summary here." className="rounded-sm border border-mist-strong bg-surface p-2 text-sm" />
 }
 function ImplField({ value, onSave }: { value: string; onSave: (t: string) => void }) {
   const [v, setV] = useState(value)
