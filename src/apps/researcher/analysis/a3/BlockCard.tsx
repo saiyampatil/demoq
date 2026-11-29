@@ -9,7 +9,7 @@ import { checkEdit, type Block } from '@/state/reportBlocks'
 import type { Line, PartKey } from '@/state/reportLines'
 import { checkLine, PART_LABEL } from '@/state/reportSummary'
 import { usePopover } from '../themes/Bits'
-import { Bullets, QuoteRow, StatusPill } from './parts'
+import { Bullets, Prose, QuoteRow, StatusPill } from './parts'
 import { excerpt } from '@/state/codebook'
 
 export type BlockActs = {
@@ -34,27 +34,6 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
 }
 
 const A2_TAB: Record<string, string> = { concepts: 'concepts', sounded: 'themes', tensions: 'tensions' }
-
-function LeaveOut({ onConfirm }: { onConfirm: (reason?: string) => void }) {
-  const p = usePopover()
-  const [reason, setReason] = useState('')
-  return (
-    <span ref={p.ref} className="relative">
-      <Button size="sm" onClick={() => p.setOpen(!p.open)} aria-expanded={p.open} data-testid="leave-out">Leave out</Button>
-      {p.open && (
-        <div role="dialog" aria-label="Leave this block out" className="absolute right-0 z-20 mt-1 flex w-72 flex-col gap-2 rounded-md border border-mist bg-surface p-3 shadow-lg">
-          <p className="text-sm text-ink">It stays in your workspace and does not reach the client.</p>
-          <label className="text-xs text-graphite" htmlFor="lo-reason">Reason (optional)</label>
-          <textarea id="lo-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="rounded-sm border border-mist-strong p-2 text-sm" data-testid="leave-out-reason" />
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => p.setOpen(false)}>Cancel</Button>
-            <Button size="sm" variant="primary" onClick={() => { p.setOpen(false); onConfirm(reason); setReason('') }} data-testid="leave-out-confirm">Leave out</Button>
-          </div>
-        </div>
-      )}
-    </span>
-  )
-}
 
 /** Inline editing of one generated sentence: the words change, the numbers are locked chips. */
 function LineEditor({ b, l, onSave, onCancel, onReset }: { b: Block; l: Line; onSave: (t: string) => void; onCancel: () => void; onReset: () => void }) {
@@ -107,15 +86,6 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
   const mine = b.draft === 'mine'
   return (
     <div className="flex flex-col gap-4" data-testid="exec-body">
-      {!preview && (
-        <div className="inline-flex self-start rounded-sm border border-mist p-0.5" role="group" aria-label="Draft">
-          {(['ai', 'mine'] as const).map((d) => (
-            <button key={d} type="button" aria-pressed={b.draft === d} onClick={() => acts.draft(d)} data-testid={`draft-${d}`} className={cn('min-h-9 rounded-xs px-3 text-sm font-medium', b.draft === d ? 'bg-ink text-white' : 'text-graphite hover:bg-haze')}>
-              {d === 'ai' ? 'AI draft' : 'Mine'}
-            </button>
-          ))}
-        </div>
-      )}
       {b.missing && b.missing.some((m) => m !== 'decision') && !preview && (
         <p className="rounded-sm border border-pending-line bg-pending-bg px-3 py-2 text-sm text-pending-fg" data-testid="exec-missing">
           Add this in the brief: {b.missing.filter((m) => m !== 'decision').map((m) => (m === 'client' ? 'the client' : 'the research objective')).join(' and ')}.{' '}
@@ -123,7 +93,9 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
         </p>
       )}
       {b.empty && !preview && <p className="rounded-sm border border-dashed border-mist-strong px-3 py-2 text-sm text-graphite" data-testid="exec-empty">Nothing is approved in Emotion & behaviour yet. Approve insights there to fill this report.</p>}
-      {mine ? (
+      {!mine && b.prose && !editing ? (
+        <Prose lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} paragraphs={[b.lines.filter((l) => l.part === 'study' || l.part === 'who'), b.lines.filter((l) => l.part === 'found'), b.lines.filter((l) => l.part === 'firm')].filter((g) => g.length)} />
+      ) : mine ? (
         <div className="flex flex-col gap-3">
           {parts.map((k) => {
             const line = b.lines.find((l) => l.part === k)
@@ -181,25 +153,54 @@ function Note({ b, acts }: { b: Block; acts: BlockActs }) {
   )
 }
 
+function MoreMenu({ items }: { items: { label: string; onClick?: () => void; to?: string; testid: string }[] }) {
+  const p = usePopover()
+  if (!items.length) return null
+  return (
+    <span ref={p.ref} className="relative">
+      <button type="button" onClick={() => p.setOpen(!p.open)} aria-haspopup="menu" aria-expanded={p.open} aria-label="More actions" data-testid="more" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-sm text-lg leading-none text-graphite hover:bg-haze">⋯</button>
+      {p.open && (
+        <div role="menu" className="absolute right-0 z-20 mt-1 flex w-56 flex-col rounded-md border border-mist bg-surface py-1 shadow-lg">
+          {items.map((it) =>
+            it.to ? (
+              <Link key={it.testid} role="menuitem" to={it.to} data-testid={it.testid} onClick={() => p.setOpen(false)} className="min-h-9 px-3 py-2 text-sm text-ink hover:bg-haze">{it.label}</Link>
+            ) : (
+              <button key={it.testid} type="button" role="menuitem" data-testid={it.testid} onClick={() => { p.setOpen(false); it.onClick?.() }} className="min-h-9 px-3 py-2 text-left text-sm text-ink hover:bg-haze">{it.label}</button>
+            ),
+          )}
+        </div>
+      )}
+    </span>
+  )
+}
+
 export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedLine, onOpenLine, implications, regenerating, reviewing }: {
   b: Block; open: boolean; onToggle: () => void; preview?: boolean; studyId: string; acts: BlockActs; selectedLine?: string; onOpenLine?: (l: Line) => void; implications: string; regenerating?: boolean; reviewing?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [confirm, setConfirm] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [reason, setReason] = useState('')
   const editable = b.kind === 'exec' || b.kind === 'question'
   const toA2 = `${studyPath(studyId, screenById.A2)}?tab=${A2_TAB[b.kind] ?? 'themes'}`
-  const noLines = b.lines.length === 0 && !(b.kind === 'exec')
   const cannotApprove = b.kind === 'exec' && b.lines.length === 0
-  const decided = b.status === 'Approved' || b.status === 'Left out'
+  const canEdit = editable && b.status !== 'Left out' && b.draft !== 'mine' && b.lines.length > 0
+  const menu = [
+    ...(canEdit ? [{ label: editing ? 'Done editing' : 'Edit', onClick: () => setEditing((e) => !e), testid: 'edit' }] : []),
+    ...(!editable && b.kind !== 'thin' && b.status !== 'Left out' ? [{ label: 'Edit in Emotion & behaviour', to: toA2, testid: 'edit-in-a2' }] : []),
+    ...(editable && b.status !== 'Left out' ? [{ label: 'Regenerate', onClick: () => setConfirm(true), testid: 'regenerate' }] : []),
+    ...(b.status === 'Approved' ? [{ label: 'Put back to review', onClick: () => acts.reopen(b), testid: 'put-back' }] : []),
+    ...(b.status !== 'Left out' ? [{ label: 'Leave out', onClick: () => setLeaving(true), testid: 'leave-out' }] : []),
+  ]
   return (
     <section id={`blk-${b.id}`} data-testid="block" data-block={b.id} data-status={b.status} data-fingerprint={b.fingerprint} aria-label={b.title} className={cn('scroll-mt-4 rounded-md border bg-surface', reviewing ? 'border-iris-600 ring-2 ring-iris-100' : 'border-mist')}>
-      <header className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+      <header className="flex items-start gap-2 px-3 py-3 sm:px-4" data-testid="block-header">
         <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${b.title}`} data-testid="block-toggle" className="min-h-9 min-w-9 rounded-xs text-graphite hover:bg-haze">
           <span aria-hidden className={cn('inline-block transition-transform duration-[180ms] motion-reduce:transition-none', open && 'rotate-90')}>›</span>
         </button>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 pt-0.5">
           {b.kicker && <p className="text-xs text-graphite">{b.kicker}</p>}
-          <h2 className="text-base font-semibold text-ink">{b.number ? <span className="mr-1.5 text-graphite tabular-nums">{b.number}.</span> : null}{b.title}</h2>
+          <h2 className="text-base leading-snug font-semibold text-ink">{b.number ? <span className="mr-1.5 text-graphite tabular-nums">{b.number}.</span> : null}{b.title}</h2>
           {b.strength && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-graphite">
               <span className={cn('rounded-full border px-2 py-0.5 font-semibold', b.strength.label === 'Strong' ? 'border-positive-line bg-positive-bg text-positive-fg' : 'border-pending-line bg-pending-bg text-pending-fg')} data-testid="strength">{b.strength.label}</span>
@@ -207,24 +208,28 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
             </p>
           )}
         </div>
-        {!preview && <StatusPill status={b.status} />}
+        {!preview && (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-testid="block-actions">
+            {b.kind === 'exec' && (
+              <div className="inline-flex rounded-sm border border-mist p-0.5" role="group" aria-label="Draft">
+                {(['ai', 'mine'] as const).map((d) => (
+                  <button key={d} type="button" aria-pressed={b.draft === d} onClick={() => acts.draft(d)} data-testid={`draft-${d}`} className={cn('min-h-8 rounded-xs px-2.5 text-sm font-medium', b.draft === d ? 'bg-ink text-white' : 'text-graphite hover:bg-haze')}>{d === 'ai' ? 'AI draft' : 'Mine'}</button>
+                ))}
+              </div>
+            )}
+            {b.status === 'Approved' ? <span className="text-sm font-medium text-positive-fg" data-testid="block-status" data-status="Approved">✓ Approved</span> : <StatusPill status={b.status} />}
+            {(b.status === 'To review' || b.status === 'Out of date') && (
+              <Tooltip content={cannotApprove ? 'Write at least one part first.' : 'Approves this block, its wording and its numbers, for the report. Nothing is published.'} focusable align="right">
+                <Button size="sm" variant="primary" disabled={cannotApprove} onClick={() => acts.approve(b)} data-testid="approve">{b.status === 'Out of date' ? 'Re-approve' : 'Approve'}</Button>
+              </Tooltip>
+            )}
+            {b.status === 'Left out' && <Button size="sm" onClick={() => acts.reopen(b)} data-testid="restore">Restore</Button>}
+            <MoreMenu items={menu} />
+          </div>
+        )}
       </header>
-      {!preview && (
-        <div className="flex flex-wrap items-center gap-2 px-4 pb-3" data-testid="block-actions">
-          {!decided && (
-            <Tooltip content={cannotApprove ? 'Write at least one part first.' : 'Approves this block, its wording and its numbers, for the report. Nothing is published.'} focusable align="left">
-              <Button size="sm" variant="primary" disabled={cannotApprove || noLines && b.kind !== 'question'} onClick={() => acts.approve(b)} data-testid="approve">{b.status === 'Out of date' ? 'Re-approve' : 'Approve'}</Button>
-            </Tooltip>
-          )}
-          {b.status !== 'Left out' && <LeaveOut onConfirm={(r) => acts.leaveOut(b, r)} />}
-          {decided && <Button size="sm" variant="ghost" onClick={() => acts.reopen(b)} data-testid="put-back">Put back to review</Button>}
-          {editable && b.status !== 'Left out' && b.draft !== 'mine' && b.lines.length > 0 && <Button size="sm" onClick={() => setEditing((e) => !e)} aria-pressed={editing} data-testid="edit">{editing ? 'Done editing' : 'Edit'}</Button>}
-          {!editable && b.kind !== 'thin' && <Link to={toA2} className="inline-flex min-h-9 items-center rounded-sm border border-mist-strong px-3 text-sm font-medium text-ink hover:bg-haze" data-testid="edit-in-a2">Edit in Emotion & behaviour</Link>}
-          {editable && <Button size="sm" variant="ghost" loading={regenerating} onClick={() => setConfirm(true)} data-testid="regenerate">Regenerate</Button>}
-        </div>
-      )}
       <Collapse open={open}>
-        <div className="flex flex-col gap-3 border-t border-mist px-4 py-3">
+        <div className="flex flex-col gap-3 border-t border-mist px-4 py-4 sm:px-5">
           {b.status === 'Out of date' && b.was && !preview && (
             <div className="grid gap-3 rounded-sm border border-negative-line bg-negative-bg p-3 text-sm sm:grid-cols-2" data-testid="out-of-date">
               <div><p className="text-xs font-semibold text-negative-fg uppercase">When you approved it</p><ul className="mt-1 flex flex-col gap-1">{b.was.map((w) => <li key={w.id} className="text-ink">{w.text}</li>)}</ul></div>
@@ -236,10 +241,10 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
             <ExecBody b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing} preview={preview} implications={implications} studyId={studyId} />
           ) : b.kind === 'question' ? (
             <>
-              {b.lines.length > 0 ? <EditableLines b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing && !preview} /> : <p className="text-sm text-graphite">No finding sentence yet for this question.</p>}
+              {b.lines.length > 0 ? (b.prose && !(editing && !preview) ? <Prose lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} /> : <EditableLines b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing && !preview} />) : <p className="text-sm text-graphite">No finding sentence yet for this question.</p>}
               {b.flag && <p className="flex items-start gap-1.5 rounded-sm border border-pending-line bg-pending-bg px-3 py-2 text-sm text-pending-fg" data-testid="flag"><span aria-hidden>⚑</span>{b.flag}</p>}
               {!!b.quotes?.length && (
-                <ul className="flex flex-col gap-2" data-testid="quotes">
+                <ul className="flex flex-col gap-1" data-testid="quotes">
                   {b.quotes.map((id) => { const e = excerpt(id); return <QuoteRow key={id} participantId={e.participantId} text={e.text} atSec={e.atSec} sessionId={e.sessionId} /> })}
                 </ul>
               )}
@@ -253,8 +258,11 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
           {!preview && <Note b={b} acts={acts} />}
         </div>
       </Collapse>
-      <Modal open={confirm} onClose={() => setConfirm(false)} title="Regenerate this block?" description="It is written again from what you accepted. Wording you edited and approvals you made are kept." footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="primary" onClick={() => { setConfirm(false); acts.regenerate(b) }} data-testid="regenerate-confirm">Regenerate</Button></>} />
+      <Modal open={confirm} onClose={() => setConfirm(false)} title="Regenerate this block?" description="It is written again from what you accepted. Wording you edited and approvals you made are kept." footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="primary" onClick={() => { setConfirm(false); acts.regenerate(b) }} data-testid="regenerate-confirm">{regenerating ? 'Regenerating…' : 'Regenerate'}</Button></>} />
+      <Modal open={leaving} onClose={() => setLeaving(false)} title="Leave this block out?" description="It stays in your workspace and does not reach the client." footer={<><Button variant="ghost" onClick={() => setLeaving(false)}>Cancel</Button><Button variant="primary" onClick={() => { setLeaving(false); acts.leaveOut(b, reason); setReason('') }} data-testid="leave-out-confirm">Leave out</Button></>}>
+        <label htmlFor={`lo-${b.id}`} className="text-xs text-graphite">Reason (optional)</label>
+        <textarea id={`lo-${b.id}`} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="mt-1 w-full rounded-sm border border-mist-strong p-2 text-sm" data-testid="leave-out-reason" />
+      </Modal>
     </section>
   )
 }
-

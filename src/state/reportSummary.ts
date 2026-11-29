@@ -32,9 +32,16 @@ const FACE_LABELS = /\b(Delight|Interest|Surprise|Neutral|Confusion|Doubt|Frustr
 const NEVER_SHOWN = ['emotion score', 'high emotion', 'micro-expression', 'signals', 'fits', 'uncertain']
 const ADVICE = ['launch it']
 
-/** What is wrong with one sentence of the report, in words. Empty when it passes. */
-export function checkLine(l: Pick<Line, 'text' | 'tag' | 'source'>, o: { maxWords?: number } = {}): string[] {
-  const problems = [...checkNarration(l.text, { maxWords: o.maxWords ?? MAX_SENTENCE_WORDS, figuresAllowed: 1 }).problems]
+const INFERENCE = /\b(suggests?|shows that|indicates?|implies|likely|therefore|because|which means)\b/i
+const BASES = /(\d+) of (?:the |those )?(\d+)/g
+
+/** What is wrong with one sentence of the report, in words. Empty when it passes. `prose` is the stricter rule set for Ice Cream paragraphs. */
+export function checkLine(l: Pick<Line, 'text' | 'tag' | 'source' | 'facts'>, o: { maxWords?: number; prose?: boolean } = {}): string[] {
+  const bases = [...l.text.matchAll(BASES)].map((m) => m[2])
+  const sameBase = new Set(bases).size <= 1
+  // Prose: several counts over ONE base are fine; the shared check is told so, and the one-base rule is checked here instead.
+  const problems = [...checkNarration(l.text, { maxWords: o.maxWords ?? (o.prose ? PROSE_SENTENCE_WORDS : MAX_SENTENCE_WORDS), figuresAllowed: o.prose ? 9 : 1 }).problems]
+  if (o.prose && !sameBase) problems.push('More than one base in a sentence')
   if (!l.source) problems.push('No source')
   if (!l.tag) problems.push('No tag (Brief, Setup or Analysis)')
   if (FACE_LABELS.test(l.text)) problems.push('Names a face reading')
@@ -45,8 +52,17 @@ export function checkLine(l: Pick<Line, 'text' | 'tag' | 'source'>, o: { maxWord
     const fs = [...l.text.matchAll(/(\d+) of (?:the |those )?(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])])
     if (!fs.some(([n, of]) => n * 2 > of)) problems.push('Says “most” without more than half')
   }
+  if (o.prose) {
+    // Words inside quotes are a respondent's or a locked answer label, so they may say what they like.
+    const own = l.text.replace(/“[^”]*”/g, '')
+    if (INFERENCE.test(own)) problems.push(`Infers (“${own.match(INFERENCE)![0]}”): a sentence states a finding, not what it means`)
+    const meets = new Set(bases).size > 1
+    if (meets && /\b(yet|only|but)\b/i.test(own)) problems.push('“yet”, “only” and “but” cannot join two bases')
+    if (!l.facts?.length) problems.push('No fact IDs')
+  }
   return problems
 }
+export const PROSE_SENTENCE_WORDS = 30
 
 // ─── selection (code, not the AI) ───────────────────────────────────────────
 
@@ -65,7 +81,7 @@ const objectivesOf = (item: Item, i: Pick<ReportInputs, 'questionObjective'>) =>
  * slots, up to four in all, from accepted concept lines, then tensions, then the largest accepted themes.
  * An objective with no accepted item at all is returned in `unmet`: it goes to "How firm this is".
  */
-export function selectItems(a: Accepted, i: Pick<ReportInputs, 'objectives' | 'primaryObjective' | 'questionObjective'>): { chosen: Selected[]; unmet: { id: string; text: string }[] } {
+export function selectItems(a: Accepted, i: Pick<ReportInputs, 'objectives' | 'primaryObjective' | 'questionObjective'>, max: number = MAX_FOUND): { chosen: Selected[]; unmet: { id: string; text: string }[] } {
   const all = [...a.concepts, ...a.tensions, ...a.themes]
   const objectives = orderedObjectives(i)
   const chosen: Selected[] = []
@@ -77,11 +93,11 @@ export function selectItems(a: Accepted, i: Pick<ReportInputs, 'objectives' | 'p
       continue
     }
     const best = mapped.filter((x) => !chosen.some((c) => c.item.id === x.id)).sort(rank)[0]
-    if (best && chosen.length < MAX_FOUND) chosen.push({ item: best, objectiveId: o.id })
+    if (best && chosen.length < max) chosen.push({ item: best, objectiveId: o.id })
   }
   for (const kind of ['concept', 'tension', 'theme'] as const) {
     const pool = (kind === 'concept' ? a.concepts : kind === 'tension' ? a.tensions : a.themes).filter((x) => !chosen.some((c) => c.item.id === x.id)).sort(rank)
-    for (const x of pool) if (chosen.length < MAX_FOUND) chosen.push({ item: x, objectiveId: objectivesOf(x, i)[0] })
+    for (const x of pool) if (chosen.length < max) chosen.push({ item: x, objectiveId: objectivesOf(x, i)[0] })
   }
   const at = (s: Selected) => {
     const idx = objectives.findIndex((o) => o.id === s.objectiveId)

@@ -36,9 +36,11 @@ export type Line = {
   directional?: boolean
   /** The Researcher changed the wording (the numbers are locked). */
   edited?: boolean
+  /** IDs of the facts the sentence is built from (a code, a concept, a tension, a question). Prose sentences must have them. */
+  facts?: string[]
 }
 
-export function lineOf(id: string, parts: Part[], tag: Tag, source: Source, extra: { lead?: string; part?: PartKey; directional?: boolean } = {}): Line {
+export function lineOf(id: string, parts: Part[], tag: Tag, source: Source, extra: { lead?: string; part?: PartKey; directional?: boolean; facts?: string[] } = {}): Line {
   return { id, parts, text: parts.map((p) => p.v).join(''), tag, source, ...extra }
 }
 

@@ -19,6 +19,7 @@ import { renderTemplate, representativeQuotes, strengthFor } from './reportLogic
 import { partsOf, verbatim, type Line, type PartKey } from './reportLines'
 import { buildSummary, checkLine, strengthOf, type SummaryResult } from './reportSummary'
 import { speechCoverageLine } from './reportCoverage'
+import { proseSummary, questionProse } from './reportProse'
 
 export type BlockKind = 'exec' | 'concepts' | 'question' | 'sounded' | 'tensions' | 'thin'
 export type StrengthLabel = 'Strong' | 'Thin' | 'Unanswered'
@@ -46,6 +47,8 @@ export type Block = {
   /** The executive summary: inputs the brief does not hold, and the empty state. */
   missing?: SummaryResult['missing']
   empty?: boolean
+  /** Lines are the sentences of a prose paragraph (Ice Cream), shown as running text. */
+  prose?: boolean
   /** The executive summary: which draft it shows. */
   draft?: 'ai' | 'mine'
   /** The researcher's own note on this block. */
@@ -128,7 +131,8 @@ export function reportModel(a: { studyId: string; doc: CodebookDoc; basis: Basis
   const { doc, basis, inputs, report } = a
   const accepted = acceptedItems(doc, basis, inputs)
   const rows = questionRows(doc, basis, inputs)
-  const summary = buildSummary(inputs, accepted, rows)
+  const concepts0 = conceptRows(doc, basis)
+  const summary = inputs.prose ? proseSummary(inputs, accepted, rows, { choice: !!concepts0?.hasChoiceTask }) : buildSummary(inputs, accepted, rows)
   const drafts = findingDraftsOf(doc.studyId)
   const ctx = { doc, basis }
   const blocks: Block[] = []
@@ -146,10 +150,10 @@ export function reportModel(a: { studyId: string; doc: CodebookDoc; basis: Basis
   // 1. Executive summary.
   const ex = execOf(report ?? ({ exec: undefined } as ReportDoc))
   const mine: Line[] = (['study', 'who', 'found', 'firm'] as PartKey[]).filter((k) => ex.mine[k]?.trim()).map((k) => ({ id: `mine-${k}`, text: ex.mine[k]!.trim(), parts: partsOf(ex.mine[k]!.trim()), tag: 'Analysis' as const, source: { type: 'mine' as const }, part: k }))
-  add({ id: 'exec', kind: 'exec', title: 'Executive summary', lines: ex.active === 'mine' ? mine : worded(summary.lines.map((l) => ({ ...l }))), missing: ex.active === 'mine' ? undefined : summary.missing, empty: ex.active === 'mine' ? false : summary.empty, draft: ex.active, defaultOpen: true })
+  add({ id: 'exec', kind: 'exec', title: 'Executive summary', lines: ex.active === 'mine' ? mine : worded(summary.lines.map((l) => ({ ...l }))), missing: ex.active === 'mine' ? undefined : summary.missing, empty: ex.active === 'mine' ? false : summary.empty, draft: ex.active, prose: inputs.prose || undefined, defaultOpen: true })
 
   // 2. Concept results: only if the study has stimuli and a concept line is accepted.
-  const concepts = conceptRows(doc, basis)
+  const concepts = concepts0
   if (inputs.stimuli.length && accepted.concepts.length && concepts) {
     const c = concepts.coverage
     add({
@@ -178,7 +182,8 @@ export function reportModel(a: { studyId: string; doc: CodebookDoc; basis: Basis
       title: q.text,
       kicker: q.section,
       number: i + 1,
-      lines: worded(sentences.map((x) => verbatim(x.s.id, x.text, 'Analysis', { type: 'question', id: q.id, codeIds: x.s.cites.filter((c) => c.kind === 'code').map((c) => c.id) }))),
+      prose: inputs.prose || undefined,
+      lines: worded(inputs.prose ? questionProse(q, { doc, basis, inputs }) : sentences.map((x) => verbatim(x.s.id, x.text, 'Analysis', { type: 'question', id: q.id, codeIds: x.s.cites.filter((c) => c.kind === 'code').map((c) => c.id) }))),
       strength: { label, n: q.n, of: q.of, notAsked: q.notAsked },
       flag: label === 'Strong' ? undefined : thinText(q),
       quotes: representativeQuotes(codes, basis, 2).map((x) => x.excerpt.id),

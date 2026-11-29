@@ -52,6 +52,8 @@ export type ReportPack = {
   questionObjective?: Record<string, string>
   /** The guide question that concept lines and every kind of tension answer. */
   pickQuestion?: string
+  /** Write the executive summary and the guide-question blocks as short prose paragraphs built from facts (state/reportProse.ts). */
+  prose?: boolean
 }
 
 const packs = new Map<string, ReportPack>()

@@ -37,15 +37,15 @@ const M = [
   ['leave out records reason', F.store, "...(reason?.trim() ? { reason: reason.trim() } : {}) }\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, 'Left out'", "}\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, 'Left out'"],
   // validator rules
   ['validator: 25 words', F.summary, 'export const MAX_SENTENCE_WORDS = 25', 'export const MAX_SENTENCE_WORDS = 30'],
-  ['validator: 25 words', F.summary, 'maxWords: o.maxWords ?? MAX_SENTENCE_WORDS', 'maxWords: o.maxWords ?? 40'],
-  ['validator: one n of N', F.summary, 'figuresAllowed: 1 })', 'figuresAllowed: 2 })'],
-  ['validator: one n of N', F.summary, 'figuresAllowed: 1 })', 'figuresAllowed: 5 })'],
+  ['validator: 25 words', F.summary, 'o.maxWords ?? (o.prose ? PROSE_SENTENCE_WORDS : MAX_SENTENCE_WORDS)', 'o.maxWords ?? 40'],
+  ['validator: one n of N', F.summary, 'figuresAllowed: o.prose ? 9 : 1 }', 'figuresAllowed: o.prose ? 9 : 2 }'],
+  ['validator: one n of N', F.summary, 'figuresAllowed: o.prose ? 9 : 1 }', 'figuresAllowed: o.prose ? 9 : 5 }'],
   ['validator: source', F.summary, "if (!l.source) problems.push('No source')", ''],
   ['validator: source', F.summary, "if (!l.source) problems.push('No source')", "if (l.source) problems.push('No source')"],
   ['validator: tag', F.summary, "if (!l.tag) problems.push('No tag (Brief, Setup or Analysis)')", ''],
   ['validator: tag', F.summary, "if (!l.tag) problems.push('No tag (Brief, Setup or Analysis)')", "if (l.tag) problems.push('No tag (Brief, Setup or Analysis)')"],
-  ['validator: no percentages', F.summary, '.problems]\n  if (!l.source)', ".problems.filter((p) => !/percent/i.test(p))]\n  if (!l.source)"],
-  ['validator: no percentages', F.summary, '.problems]\n  if (!l.source)', ".problems.filter((p) => p !== 'Uses a percentage')]\n  if (!l.source)"],
+  ['validator: no percentages', F.summary, '.problems]\n  if (o.prose && !sameBase)', ".problems.filter((p) => !/percent/i.test(p))]\n  if (o.prose && !sameBase)"],
+  ['validator: no percentages', F.summary, '.problems]\n  if (o.prose && !sameBase)', ".problems.filter((p) => p !== 'Uses a percentage')]\n  if (o.prose && !sameBase)"],
   ['validator: most above half', F.summary, "if (/\\bmost\\b/i.test(l.text)) {", "if (false) {"],
   ['validator: most above half', F.summary, 'n * 2 > of)) problems.push', 'n * 2 >= 0)) problems.push'],
   ['validator: no advice', F.summary, "const ADVICE = ['launch it']", 'const ADVICE: string[] = []'],
@@ -62,7 +62,7 @@ const M = [
   ['selection: a tension on a tie', F.summary, "Number(b.kind === 'tension') - Number(a.kind === 'tension') ||", ''],
   ['selection: a tension on a tie', F.summary, "Number(b.kind === 'tension') - Number(a.kind === 'tension') ||", "Number(a.kind === 'tension') - Number(b.kind === 'tension') ||"],
   ['selection: at most four', F.summary, 'export const MAX_FOUND = 4', 'export const MAX_FOUND = 5'],
-  ['selection: at most four', F.summary, "for (const x of pool) if (chosen.length < MAX_FOUND)", 'for (const x of pool) if (chosen.length < 99)'],
+  ['selection: at most four', F.summary, "for (const x of pool) if (chosen.length < max)", 'for (const x of pool) if (chosen.length < 999)'],
   ['selection: fill order', F.summary, "for (const kind of ['concept', 'tension', 'theme'] as const)", "for (const kind of ['theme', 'tension', 'concept'] as const)"],
   ['selection: fill order', F.summary, "for (const kind of ['concept', 'tension', 'theme'] as const)", "for (const kind of ['tension', 'concept', 'theme'] as const)"],
   ['selection: unmet objective to part D', F.summary, "      unmet.push(o)\n      continue", '      continue'],
@@ -75,7 +75,7 @@ const M = [
   ['missing client or objective', F.summary, 'if (i.client && i.objective && i.decision) push(', 'if (true) push('],
   ['missing client or objective', F.summary, "if (!i.client) missing.push('client')", ''],
   ['empty state', F.summary, 'const empty = a.themes.length + a.concepts.length + a.tensions.length === 0', 'const empty = false'],
-  ['empty state', F.blocks, 'empty: summary.empty,', 'empty: false,'],
+  ['empty state', F.blocks, ': summary.empty, draft:', ': false, draft:'],
   ['part D names two, then how many more', F.summary, 'const shown = names.slice(0, 2)', 'const shown = names.slice(0, 3)'],
   ['part D names two, then how many more', F.summary, "fig(String(more)), txt(' more')", "fig(String(more)), txt(' others')"],
   ['block rules: concept results need stimuli', F.blocks, 'if (inputs.stimuli.length && accepted.concepts.length && concepts) {', 'if (accepted.concepts.length && concepts) {'],
@@ -84,6 +84,12 @@ const M = [
   ['thin evidence wording', F.blocks, "'No one answered.'", "'Nobody answered.'"],
   ['thin evidence: one person is not no one', F.blocks, 'if (q.n === 0) return', 'if (q.n <= 1) return'],
   ['thin evidence: one person is not no one', F.blocks, "? `No one answered; ${q.notAsked} of ${q.of} people were not asked.`", "? `Nobody answered; ${q.notAsked} of ${q.of} people were not asked.`"],
+  // prose (tests/a3-prose.mjs)
+  ['prose: inference words are banned', F.summary, "const INFERENCE = /\\b(suggests?|shows that|indicates?|implies|likely|therefore|because|which means)\\b/i", "const INFERENCE = /\\b(zzzz)\\b/i", 'tests/a3-prose.mjs'],
+  ['prose: inference words are banned', F.summary, "if (INFERENCE.test(own))", 'if (false)', 'tests/a3-prose.mjs'],
+  ['prose: one base per sentence', F.summary, "if (o.prose && !sameBase) problems.push('More than one base in a sentence')", '', 'tests/a3-prose.mjs'],
+  ['prose: one base per sentence', F.summary, 'const sameBase = new Set(bases).size <= 1', 'const sameBase = true', 'tests/a3-prose.mjs'],
+  ['prose: facts needed', F.summary, "if (!l.facts?.length) problems.push('No fact IDs')", '', 'tests/a3-prose.mjs'],
   // the fixture
   ['fixture: only plain themes', F.fixture, 'if (!plainThemes.has(s.id) || !s.decidable', 'if (!s.decidable'],
   ['fixture: re-accept what went Out of date', F.fixture, "s === 'Suggested' || s === 'Out of date'", "s === 'Suggested'"],
@@ -105,13 +111,13 @@ if (base.status !== 0) { console.log('The unmutated test fails. Fix that first.\
 
 let survived = 0
 const byRule = new Map()
-for (const [rule, file, find, replace] of M) {
+for (const [rule, file, find, replace, testFile = 'tests/a3-report.mjs'] of process.env.ONLY ? M.filter((x) => x[0].startsWith(process.env.ONLY)) : M) {
   if (!original.has(file)) original.set(file, readFileSync(file, 'utf8'))
   const src = original.get(file)
   const count = src.split(find).length - 1
   if (count !== 1) { console.log(`BAD MUTATION (${count} matches) [${rule}]: ${find.slice(0, 70)}`); survived++; continue }
   writeFileSync(file, src.replace(find, () => replace))
-  const r = spawnSync('node', ['tests/a3-report.mjs'], { encoding: 'utf8' })
+  const r = spawnSync('node', [testFile], { encoding: 'utf8' })
   writeFileSync(file, src)
   const caught = r.status !== 0
   const first = (r.stdout.split('\n').find((l) => l.startsWith(' - ')) ?? r.stderr.split('\n').find((l) => /Error/.test(l)) ?? '').slice(0, 110)
@@ -123,5 +129,5 @@ for (const [rule, file, find, replace] of M) {
 }
 console.log('')
 for (const [rule, list] of byRule) console.log(`${list.every(Boolean) ? 'ok ' : 'XX '} ${rule}: ${list.filter(Boolean).length} of ${list.length} mutations caught`)
-console.log(`\n${M.length} mutations, ${survived} survived`)
+console.log(`\n${[...byRule.values()].flat().length} mutations, ${survived} survived`)
 process.exit(survived ? 1 : 0)

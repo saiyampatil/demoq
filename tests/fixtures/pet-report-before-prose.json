@@ -1,0 +1,616 @@
+[
+ {
+  "id": "exec",
+  "kind": "exec",
+  "title": "Executive summary",
+  "lines": [
+   {
+    "id": "exec-a2",
+    "parts": [
+     {
+      "t": "text",
+      "v": "This study tested Pause, don’t cancel, Recipe swap guarantee and Portion-matched boxes."
+     }
+    ],
+    "text": "This study tested Pause, don’t cancel, Recipe swap guarantee and Portion-matched boxes.",
+    "tag": "Setup",
+    "source": {
+     "type": "setup",
+     "what": "stimuli"
+    },
+    "part": "study"
+   },
+   {
+    "id": "exec-b",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "20"
+     },
+     {
+      "t": "text",
+      "v": " people took part in AI-led interviews"
+     },
+     {
+      "t": "text",
+      "v": ", "
+     },
+     {
+      "t": "fig",
+      "v": "8"
+     },
+     {
+      "t": "text",
+      "v": " cat owners and "
+     },
+     {
+      "t": "fig",
+      "v": "12"
+     },
+     {
+      "t": "text",
+      "v": " dog owners"
+     },
+     {
+      "t": "text",
+      "v": "."
+     }
+    ],
+    "text": "20 people took part in AI-led interviews, 8 cat owners and 12 dog owners.",
+    "tag": "Setup",
+    "source": {
+     "type": "setup",
+     "what": "sessions"
+    },
+    "part": "who"
+   },
+   {
+    "id": "exec-c-tn-pet-segments",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "5 of 12"
+     },
+     {
+      "t": "text",
+      "v": " dog owners said price matters more, a larger share than cat owners."
+     }
+    ],
+    "text": "5 of 12 dog owners said price matters more, a larger share than cat owners.",
+    "tag": "Analysis",
+    "source": {
+     "type": "tension",
+     "id": "tn-pet-segments",
+     "kind": "Between segments"
+    },
+    "part": "found",
+    "directional": true
+   }
+  ],
+  "missing": [
+   "decision"
+  ],
+  "empty": false,
+  "draft": "ai",
+  "defaultOpen": true,
+  "fingerprint": "heu75x",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-start",
+  "kind": "question",
+  "title": "How did you come to start the subscription, and what did you expect from it?",
+  "kicker": "How they feed and shop",
+  "number": 1,
+  "lines": [
+   {
+    "id": "q-start-1",
+    "text": "People started the subscription so food would arrive before the bag ran empty, without a store run. 5 of 20 people said this.",
+    "parts": [
+     {
+      "t": "text",
+      "v": "People started the subscription so food would arrive before the bag ran empty, without a store run. "
+     },
+     {
+      "t": "fig",
+      "v": "5 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people said this."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-start",
+     "codeIds": [
+      "c-runout"
+     ]
+    }
+   },
+   {
+    "id": "q-start-2",
+    "text": "4 of 20 people hoped for better ingredients than store brands, with real meat and a short readable ingredients list.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "4 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people hoped for better ingredients than store brands, with real meat and a short readable ingredients list."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-start",
+     "codeIds": [
+      "c-ingredients"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Strong",
+   "n": 9,
+   "of": 20,
+   "notAsked": 0
+  },
+  "quotes": [
+   "c-runout-P-3101-0",
+   "c-ingredients-P-3103-0"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "qyatim",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-cancel",
+  "kind": "question",
+  "title": "Take me back to when you cancelled. What happened, step by step?",
+  "kicker": "Subscribing and cancelling",
+  "number": 2,
+  "lines": [
+   {
+    "id": "q-cancel-1",
+    "text": "8 of 20 people cancelled after one or more price rises made the box feel poor value. The second March increase was the tipping point for several.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "8 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people cancelled after one or more price rises made the box feel poor value. The second March increase was the tipping point for several."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-cancel",
+     "codeIds": [
+      "c-price-rise"
+     ]
+    }
+   },
+   {
+    "id": "q-cancel-2",
+    "text": "6 of 20 people said their pet stopped eating the food, with boredom or refusal after a month or so.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "6 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people said their pet stopped eating the food, with boredom or refusal after a month or so."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-cancel",
+     "codeIds": [
+      "c-pet-refused"
+     ]
+    }
+   },
+   {
+    "id": "q-cancel-3",
+    "text": "3 of 20 people cancelled after a vet recommended a different diet that the subscription does not offer.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "3 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people cancelled after a vet recommended a different diet that the subscription does not offer."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-cancel",
+     "codeIds": [
+      "c-vet-diet"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Strong",
+   "n": 12,
+   "of": 20,
+   "notAsked": 0
+  },
+  "quotes": [
+   "c-price-rise-P-3101-0",
+   "c-pet-refused-P-3103-5"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "ks4sob",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-keep",
+  "kind": "question",
+  "title": "What, if anything, could the company have done to keep you?",
+  "kicker": "Subscribing and cancelling",
+  "number": 3,
+  "lines": [
+   {
+    "id": "q-keep-1",
+    "text": "7 of 20 people said an easy skip or pause would have kept them: a pause button they could use without contacting support.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "7 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people said an easy skip or pause would have kept them: a pause button they could use without contacting support."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-keep",
+     "codeIds": [
+      "c-skip-pause"
+     ]
+    }
+   },
+   {
+    "id": "q-keep-2",
+    "text": "2 of 20 people said nothing would have kept them. Once the vet said switch, or the pet needed food the company does not make, the decision was made.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "2 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people said nothing would have kept them. Once the vet said switch, or the pet needed food the company does not make, the decision was made."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-keep",
+     "codeIds": [
+      "c-nothing"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Strong",
+   "n": 9,
+   "of": 20,
+   "notAsked": 0
+  },
+  "quotes": [
+   "c-skip-pause-P-3101-0",
+   "c-nothing-P-3107-1"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "rgcv7r",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-schedule",
+  "kind": "question",
+  "title": "How did you feel about committing to a delivery schedule?",
+  "kicker": "Subscribing and cancelling",
+  "number": 4,
+  "lines": [
+   {
+    "id": "q-schedule-1",
+    "text": "4 of the 14 people who were asked said a fixed delivery schedule clashed with travel or a changing appetite.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "4 of the 14"
+     },
+     {
+      "t": "text",
+      "v": " people who were asked said a fixed delivery schedule clashed with travel or a changing appetite."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-schedule",
+     "codeIds": [
+      "c-schedule-clash"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Thin",
+   "n": 4,
+   "of": 20,
+   "notAsked": 6
+  },
+  "flag": "Only 4 of 20 people answered; 6 people were not asked.",
+  "quotes": [
+   "c-schedule-clash-P-3104-0"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "1dyg52g",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-ideas",
+  "kind": "question",
+  "title": "Which of these would have been most likely to keep you, and why?",
+  "kicker": "Retention ideas",
+  "number": 5,
+  "lines": [
+   {
+    "id": "q-ideas-1",
+    "text": "6 of 20 people picked the pause idea as the retention idea most likely to keep them.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "6 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people picked the pause idea as the retention idea most likely to keep them."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-ideas",
+     "codeIds": [
+      "c-idea-pause"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Strong",
+   "n": 6,
+   "of": 20,
+   "notAsked": 0
+  },
+  "quotes": [
+   "c-idea-pause-P-3104-0"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "14zfekt",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-flex",
+  "kind": "question",
+  "title": "Some of these are about flexibility, not price. Does flexibility matter more or less than a lower price to you, and why?",
+  "kicker": "Retention ideas",
+  "number": 6,
+  "lines": [
+   {
+    "id": "q-flex-1",
+    "text": "7 of 20 people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away felt like the real cost.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "7 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away felt like the real cost."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-flex",
+     "codeIds": [
+      "c-flex-first"
+     ]
+    }
+   },
+   {
+    "id": "q-flex-2",
+    "text": "6 of 20 people said price matters more: a lower price outweighs flexibility, especially after the second price rise.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "6 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people said price matters more: a lower price outweighs flexibility, especially after the second price rise."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-flex",
+     "codeIds": [
+      "c-price-first"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Strong",
+   "n": 13,
+   "of": 20,
+   "notAsked": 0
+  },
+  "quotes": [
+   "c-flex-first-P-3104-0",
+   "c-price-first-P-3101-0"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "1bw1kjr",
+  "status": "To review"
+ },
+ {
+  "id": "q:q-back",
+  "kind": "question",
+  "title": "Looking back, what is the single biggest thing that would bring you back?",
+  "kicker": "Reflection",
+  "number": 7,
+  "lines": [
+   {
+    "id": "q-back-1",
+    "text": "4 of 19 people who were asked said a price that is locked, or changes rarely, would bring them back.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "4 of 19"
+     },
+     {
+      "t": "text",
+      "v": " people who were asked said a price that is locked, or changes rarely, would bring them back."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-back",
+     "codeIds": [
+      "c-stable-price"
+     ]
+    }
+   }
+  ],
+  "strength": {
+   "label": "Thin",
+   "n": 4,
+   "of": 20,
+   "notAsked": 1
+  },
+  "flag": "Only 4 of 20 people answered; 1 person was not asked.",
+  "quotes": [
+   "c-stable-price-P-3103-0"
+  ],
+  "defaultOpen": false,
+  "fingerprint": "1pf9nnu",
+  "status": "To review"
+ },
+ {
+  "id": "tensions",
+  "kind": "tensions",
+  "title": "Tensions",
+  "lines": [
+   {
+    "id": "tension:tn-pet-segments",
+    "text": "5 of 12 dog owners said price matters more, a larger share than cat owners.",
+    "parts": [
+     {
+      "t": "fig",
+      "v": "5 of 12"
+     },
+     {
+      "t": "text",
+      "v": " dog owners said price matters more, a larger share than cat owners."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "tension",
+     "id": "tn-pet-segments",
+     "kind": "Between segments"
+    },
+    "lead": "Between segments",
+    "directional": true
+   }
+  ],
+  "defaultOpen": true,
+  "fingerprint": "1y04waj",
+  "status": "To review"
+ },
+ {
+  "id": "thin",
+  "kind": "thin",
+  "title": "Where the evidence is thin",
+  "lines": [
+   {
+    "id": "thin:q-schedule",
+    "text": "Only 4 of 20 people answered; 6 people were not asked.",
+    "parts": [
+     {
+      "t": "text",
+      "v": "Only "
+     },
+     {
+      "t": "fig",
+      "v": "4 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people answered; 6 people were not asked."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-schedule",
+     "codeIds": [
+      "c-schedule-clash"
+     ]
+    },
+    "lead": "The delivery schedule"
+   },
+   {
+    "id": "thin:q-back",
+    "text": "Only 4 of 20 people answered; 1 person was not asked.",
+    "parts": [
+     {
+      "t": "text",
+      "v": "Only "
+     },
+     {
+      "t": "fig",
+      "v": "4 of 20"
+     },
+     {
+      "t": "text",
+      "v": " people answered; 1 person was not asked."
+     }
+    ],
+    "tag": "Analysis",
+    "source": {
+     "type": "question",
+     "id": "q-back",
+     "codeIds": [
+      "c-stable-price"
+     ]
+    },
+    "lead": "What would bring them back"
+   }
+  ],
+  "defaultOpen": true,
+  "fingerprint": "199xk0r",
+  "status": "To review"
+ }
+]

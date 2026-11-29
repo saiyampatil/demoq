@@ -23,7 +23,7 @@ import { PageHeader } from '../../shared/PageHeader'
 import { useReportModel } from './useReportModel'
 import { AnalysisTabs } from './a3/AnalysisTabs'
 import { BlockCard, Collapse, type BlockActs } from './a3/BlockCard'
-import { Dot } from './a3/parts'
+import { RailMark } from './a3/parts'
 import { SourcesDrawer } from './a3/SourcesDrawer'
 
 const kindOf = (id: string): BlockKind => (id.startsWith('q:') ? 'question' : (id as BlockKind))
@@ -45,6 +45,8 @@ export function Report() {
   const [preview, setPreview] = useState<null | 'draft' | 'published'>(null)
   const [review2, setReview2] = useState<{ queue: string[]; total: number; done: number } | null>(null)
   const [regen, setRegen] = useState<string | null>(null)
+  const [current, setCurrent] = useState<string | null>(null)
+  const [railQ, setRailQ] = useState(true)
   const [publishOpen, setPublishOpen] = useState(false)
   const [exportsOpen, setExportsOpen] = useState(false)
   const timer = useRef<number | undefined>(undefined)
@@ -76,6 +78,24 @@ export function Report() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [sel, byId])
+
+  // Scroll-spy: the block whose top has passed the upper part of the window is the current one.
+  useEffect(() => {
+    let raf = 0
+    const spy = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const els = [...document.querySelectorAll<HTMLElement>('[data-testid=block]')].filter((e) => e.offsetParent !== null)
+        let cur: string | null = els[0]?.dataset.block ?? null
+        for (const e of els) if (e.getBoundingClientRect().top <= window.innerHeight * 0.3) cur = e.dataset.block ?? cur
+        setCurrent(cur)
+      })
+    }
+    spy()
+    window.addEventListener('scroll', spy, { passive: true })
+    window.addEventListener('resize', spy)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', spy); window.removeEventListener('resize', spy) }
+  }, [blocks.length, groupOpen, open])
 
   const toA2 = useMemo(() => {
     if (!doc) return 0
@@ -146,6 +166,11 @@ export function Report() {
     )
 
   const c = model.counts
+  const railItem = (b: Block, label: string, nested?: boolean) => (
+    <button key={b.id} type="button" onClick={() => goto(b.id)} data-rail={b.id} aria-current={current === b.id ? 'location' : undefined} className={cn('flex min-h-9 items-start gap-2 rounded-sm py-1.5 pr-2 text-left text-sm leading-snug hover:bg-haze', nested ? 'pl-6' : 'pl-2', current === b.id ? 'bg-iris-50 font-medium text-ink' : 'text-ink')}>
+      <span className="mt-1"><RailMark status={b.status} /></span><span className="min-w-0 flex-1 break-words">{label}</span>
+    </button>
+  )
   const open1 = (b: Block, extra: Partial<React.ComponentProps<typeof BlockCard>> = {}) => (
     <BlockCard
       key={b.id}
@@ -217,7 +242,6 @@ export function Report() {
   const questions = blocks.filter((b) => b.kind === 'question')
   const head = blocks.filter((b) => b.kind === 'exec' || b.kind === 'concepts')
   const tail = blocks.filter((b) => ['sounded', 'tensions', 'thin'].includes(b.kind))
-  const allOpen = blocks.every((b) => isOpen(b)) && groupOpen
   const outputs: { label: string; to: string; id: string; value: string }[] = [
     { label: 'Theme videos', to: studyPath(studyId, screenById.A3V), id: 'theme-videos', value: `${codeThemes(doc).length} themes` },
     { label: 'Showreel', to: `${studyPath(studyId, screenById.A3V)}?tab=showreel`, id: 'showreel', value: 'Open' },
@@ -252,17 +276,23 @@ export function Report() {
         ))}
       </nav>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[216px_minmax(0,1fr)]">
-        <nav aria-label="In this report" data-testid="rail" className="flex flex-col gap-0.5 lg:sticky lg:top-4">
-          <h2 className="px-2 pb-1 text-xs font-semibold tracking-wide text-graphite uppercase">In this report</h2>
-          {items.map(({ b, label }) => (
-            <button key={b.id} type="button" onClick={() => goto(b.id)} data-rail={b.id} className="flex min-h-9 items-center gap-2 rounded-sm px-2 text-left text-sm text-ink hover:bg-haze">
-              <Dot status={b.status} /><span className="min-w-0 flex-1 truncate">{label}</span>
-            </button>
-          ))}
+      <div className="grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <nav aria-label="In this report" data-testid="rail" className="flex max-h-[calc(100vh-2rem)] flex-col gap-0.5 overflow-y-auto lg:sticky lg:top-4">
+          <h2 className="px-2 text-xs font-semibold tracking-wide text-graphite uppercase">In this report</h2>
+          <p className="px-2 pb-2 text-sm text-graphite tabular-nums" data-testid="rail-count">{c.undecided} to review</p>
+          {items.filter(({ b }) => b.kind === 'exec' || b.kind === 'concepts').map(({ b, label }) => railItem(b, label))}
+          {questions.length > 0 && (
+            <>
+              <button type="button" onClick={() => setRailQ((x) => !x)} aria-expanded={railQ} data-testid="rail-group" className="flex min-h-9 items-center gap-2 rounded-sm px-2 text-left text-sm font-medium text-ink hover:bg-haze">
+                <span aria-hidden className={cn('inline-block w-3 transition-transform motion-reduce:transition-none', railQ && 'rotate-90')}>›</span>Findings by guide section
+              </button>
+              {railQ && items.filter(({ b }) => b.kind === 'question').map(({ b, label }) => railItem(b, label, true))}
+            </>
+          )}
+          {items.filter(({ b }) => ['sounded', 'tensions', 'thin'].includes(b.kind)).map(({ b, label }) => railItem(b, label))}
         </nav>
 
-        <main className="flex min-w-0 flex-col gap-3" aria-label="Report" data-testid="report">
+        <main className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col gap-3" aria-label="Report" data-testid="report">
           {blocks.length === 0 || (model.summary.empty && !model.summary.lines.length) ? null : (
             <div className="flex justify-end gap-3 text-sm">
               <button type="button" className="min-h-9 text-iris-700 hover:underline" onClick={() => { setGroupOpen(true); setOpen(Object.fromEntries(blocks.map((b) => [b.id, true]))) }} data-testid="expand-all">Expand all</button>
@@ -283,15 +313,18 @@ export function Report() {
             </section>
           )}
           {tail.map((b) => open1(b))}
-          {!allOpen && null}
         </main>
       </div>
 
-      <WizardFooter previous={{ to: studyPath(studyId, screenById.A2), label: 'Emotion & behaviour' }} message={<span data-testid="report-status">{c.approved} of {c.total} blocks approved{c.leftOut ? ` · ${c.leftOut} left out` : ''}</span>}>
-        {c.undecided > 0 && <Button variant={c.undecided > 0 ? 'primary' : 'secondary'} onClick={startReview} data-testid="review-blocks">Review {plural(c.undecided, 'block')}</Button>}
-        <Tooltip content={c.ready ? 'Freezes this report exactly as shown. Nothing is sent.' : `Still to decide: ${leftToDo.map(shortName).join(', ')}`} focusable align="right">
-          <Button variant={c.ready ? 'primary' : 'secondary'} disabled={!c.ready || (last && changes.length === 0)} onClick={() => setPublishOpen(true)} data-testid="publish">Publish</Button>
-        </Tooltip>
+      <WizardFooter previous={{ to: studyPath(studyId, screenById.A2), label: 'Emotion & behaviour', text: 'Back to Emotion & behaviour' }} message={<span data-testid="report-status">{c.approved} of {c.total} blocks approved{c.leftOut ? ` · ${c.leftOut} left out` : ''}</span>}>
+        {c.undecided > 0 && <Button variant="primary" onClick={startReview} data-testid="review-blocks">Review {plural(c.undecided, 'block')}</Button>}
+        {last && changes.length === 0 ? (
+          <span className="inline-flex min-h-9 items-center text-sm font-medium text-positive-fg" data-testid="published-note">✓ Published v{last.version}, no changes since</span>
+        ) : (
+          <Tooltip content={c.ready ? 'Freezes this report exactly as shown. Nothing is sent.' : `Still to decide: ${leftToDo.map(shortName).join(', ')}`} focusable align="right">
+            <Button variant={c.ready ? 'primary' : 'secondary'} disabled={!c.ready} onClick={() => setPublishOpen(true)} data-testid="publish">{last ? `Republish as version ${nextVersion(report!)}` : 'Publish'}</Button>
+          </Tooltip>
+        )}
       </WizardFooter>
 
       {review2 && byId.get(review2.queue[0]) && (

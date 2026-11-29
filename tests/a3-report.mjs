@@ -24,7 +24,8 @@ const basis = cb.basisOf(accepted)
 const WHO = { by: 'Maya Ortiz' }
 /** A fresh Ice Cream codebook with the seed's own decisions, as the page opens it. */
 const fresh = () => { cb.resetCodebook(); cb.ensureCodebook(STUDY, accepted.map((a) => a.id)); sd.ensureSeedDecisions(STUDY, basis); return cb.getCodebook(STUDY) }
-const inputs = (over = {}) => ({ ...ri.reportInputs({ studyId: STUDY, client: ice.ICE_RECORD.client, brief: seed.brief, guide: seed.guide, basis, excluded: 2 }), ...over })
+// These checks cover the generator every other study still uses, so Ice Cream is read with its prose switched off here. tests/a3-prose.mjs covers the prose.
+const inputs = (over = {}) => ({ ...ri.reportInputs({ studyId: STUDY, client: ice.ICE_RECORD.client, brief: seed.brief, guide: seed.guide, basis, excluded: 2 }), prose: false, ...over })
 const model = (over = {}, report) => rb.reportModel({ studyId: STUDY, doc: cb.getCodebook(STUDY), basis, inputs: inputs(over), report })
 const update = (fn) => cb.updateCodebook(STUDY, fn)
 const themeNow = (id) => sg.themeSignals(cb.getCodebook(STUDY), basis).find((t) => t.id === id)

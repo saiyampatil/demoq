@@ -27,6 +27,10 @@ export type ReportInputs = {
   objectives: Objective[]
   questionObjective: Record<string, string>
   pickQuestion?: string
+  /** Ice Cream style: paragraphs built from facts. */
+  prose: boolean
+  /** Short surveys in the approved guide's active set. */
+  surveys: number
   /** Names of the concepts the approved guide shows. */
   stimuli: string[]
   mode: 'ai' | 'human'
@@ -61,6 +65,8 @@ export function reportInputs(o: { studyId: string; client?: string; brief?: Brie
     objectives: o.guide?.guide?.objectives.map((x) => ({ id: x.id, text: x.text })) ?? [],
     questionObjective: pack?.questionObjective ?? {},
     pickQuestion: pack?.pickQuestion,
+    prose: !!pack?.prose,
+    surveys: (o.guide?.stimuli.items ?? []).filter((s) => s.kind === 'survey' && s.active).length,
     stimuli,
     mode: o.guide?.moderator.mode ?? 'ai',
     people: people.length,
@@ -92,7 +98,7 @@ export type Item = {
   facts: ThemeFacts | ConceptFacts | TensionFacts
 }
 export type ThemeFacts = { type: 'theme'; n: number; of: number; verdict: string; flat?: number; positive?: number }
-export type ConceptFacts = { type: 'concept'; did?: { n: number; of: number }; said?: { n: number; of: number }; match: string }
+export type ConceptFacts = { type: 'concept'; did?: { n: number; of: number }; said?: { n: number; of: number }; showed?: { n: number; of: number; greyed: boolean }; match: string }
 export type TensionFacts = { type: 'tension'; kind: string; line: { n: number; of: number } }
 
 const isAccepted = (status: string | undefined) => status === 'Accepted' || status === 'Edited'
@@ -137,7 +143,7 @@ export function acceptedItems(doc: CodebookDoc, basis: Basis, inputs: Pick<Repor
       gap: r.match === 'Differs',
       directional: false,
       questionIds: pick,
-      facts: { type: 'concept', did: r.did, said: r.said, match: r.match },
+      facts: { type: 'concept', did: r.did, said: r.said, showed: r.showed, match: r.match },
     })
   }
   const tensions: Item[] = []

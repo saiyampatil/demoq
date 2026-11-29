@@ -106,6 +106,7 @@ registerReportPack({
   primaryObjective: 'o3',
   questionObjective: { 'iq-habit': 'o1', 'iq-choose': 'o1', 'iq-pick': 'o3', 'iq-stop': 'o4', 'iq-price': 'o4', 'iq-when': 'o5', 'iq-change': 'o3' },
   pickQuestion: 'iq-pick',
+  prose: true,
   regenerateExample: 'More from parents, or Shorter',
   highlightExamples: ['too sweet', 'what a lassi is', 'the kids'],
   focusExample: 'start with the safe choice',
