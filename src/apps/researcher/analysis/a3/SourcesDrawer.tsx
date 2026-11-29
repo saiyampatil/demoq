@@ -212,8 +212,8 @@ function Body({ line, c }: { line: Line; c: Ctx }) {
 }
 
 /** The Sources drawer: an overlay from the right, never a column. Not modal: the report stays usable and clicking another sentence updates it. */
-export function SourcesDrawer({ block, lineId, onSelect, onClose, ...c }: Ctx & { block: Block; lineId: string; onSelect: (id: string) => void; onClose: () => void }) {
-  const [all, setAll] = useState(false)
+export function SourcesDrawer({ block, lineId, onSelect, onClose, startAll, ...c }: Ctx & { block: Block; lineId: string; onSelect: (id: string) => void; onClose: () => void; startAll?: boolean }) {
+  const [all, setAll] = useState(!!startAll)
   const line = block.lines.find((l) => l.id === lineId) ?? block.lines[0]
   return (
     <aside role="complementary" aria-label="Sources" data-testid="sources-drawer" className="fixed inset-y-0 right-0 z-30 flex w-full max-w-[440px] flex-col border-l border-mist bg-surface shadow-xl motion-safe:animate-[fade-in_150ms_ease-out]">

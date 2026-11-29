@@ -99,7 +99,7 @@ export type Item = {
 }
 export type ThemeFacts = { type: 'theme'; n: number; of: number; verdict: string; flat?: number; positive?: number }
 export type ConceptFacts = { type: 'concept'; did?: { n: number; of: number }; said?: { n: number; of: number }; showed?: { n: number; of: number; greyed: boolean }; match: string }
-export type TensionFacts = { type: 'tension'; kind: string; line: { n: number; of: number } }
+export type TensionFacts = { type: 'tension'; kind: string; line: { n: number; of: number }; sides: { label: string; n: number; of: number }[] }
 
 const isAccepted = (status: string | undefined) => status === 'Accepted' || status === 'Edited'
 
@@ -162,7 +162,7 @@ export function acceptedItems(doc: CodebookDoc, basis: Basis, inputs: Pick<Repor
       gap: false,
       directional: t.directional,
       questionIds: pick,
-      facts: { type: 'tension', kind: t.kind, line: { n: lines[0].n, of: lines[0].of } },
+      facts: { type: 'tension', kind: t.kind, line: { n: lines[0].n, of: lines[0].of }, sides: t.sides.map((x) => ({ label: x.label, n: x.n, of: x.of })) },
     })
   }
   return { themes, concepts, tensions }

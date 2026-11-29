@@ -2,7 +2,7 @@
 // "figure" parts, so an editor can lock them as chips and a validator can find them.
 
 export type Tag = 'Brief' | 'Setup' | 'Analysis'
-export type PartKey = 'study' | 'who' | 'found' | 'firm'
+export type PartKey = 'headline' | 'study' | 'who' | 'found' | 'firm'
 
 /** What a sentence stands on. The Sources drawer opens the matching view. */
 export type Source =
@@ -38,6 +38,8 @@ export type Line = {
   edited?: boolean
   /** IDs of the facts the sentence is built from (a code, a concept, a tension, a question). Prose sentences must have them. */
   facts?: string[]
+  /** The fact values the sentence stands on (ranks, counts). What an approval is compared against: wording never is. Defaults to the digits in the text. */
+  values?: string
 }
 
 export function lineOf(id: string, parts: Part[], tag: Tag, source: Source, extra: { lead?: string; part?: PartKey; directional?: boolean; facts?: string[] } = {}): Line {
@@ -61,3 +63,8 @@ export function partsOf(text: string): Part[] {
 export function verbatim(id: string, text: string, tag: Tag, source: Source, extra: { lead?: string; directional?: boolean } = {}): Line {
   return { id, text, parts: partsOf(text), tag, source, ...extra }
 }
+
+/** What a sentence stands on, for comparing an approval with now. Generated wording is NOT part of it: only the facts are. A sentence the
+ *  Researcher wrote or reworded is compared by its words, because the words are theirs. */
+export const valuesOf = (l: { text: string; values?: string; edited?: boolean; source?: { type: string }; directional?: boolean }): string =>
+  l.edited || l.source?.type === 'mine' ? `w:${l.text}` : `${l.values ?? (l.text.match(/\d+/g) ?? []).join(',')}${l.directional ? '|d' : ''}`

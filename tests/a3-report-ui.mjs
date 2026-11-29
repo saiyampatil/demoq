@@ -33,7 +33,9 @@ try {
 
   // ── reading column ──
   await click('[data-testid=findings-toggle]'); await b.sleep(400)
-  const col = await q(`(()=>{const m=document.querySelector('[data-testid=report]').getBoundingClientRect(); const p=document.querySelector('[data-testid=paragraph]'); const cs=getComputedStyle(p); const rail=document.querySelector('[data-testid=rail]').getBoundingClientRect(); const mk=document.querySelector('[data-testid=marker]'); return {width: Math.round(m.width), font: cs.fontSize, lh: Math.round(parseFloat(cs.lineHeight)/parseFloat(cs.fontSize)*100)/100, rail: Math.round(rail.width), marker: getComputedStyle(mk).fontSize, hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth}})()`)
+  // Source numbers are off by default (a3-report-citations.mjs); they are switched on here so their size can be checked.
+  await click('[data-block=exec] [data-testid=more]'); await b.sleep(150); await click('[data-block=exec] [data-testid=toggle-numbers]'); await b.sleep(300)
+  const col = await q(`(()=>{const m=document.querySelector('[data-testid=report]').getBoundingClientRect(); const p=document.querySelector('[data-part=study] [data-testid=paragraph]'); const cs=getComputedStyle(p); const rail=document.querySelector('[data-testid=rail]').getBoundingClientRect(); const mk=document.querySelector('[data-testid=marker]'); return {width: Math.round(m.width), font: cs.fontSize, lh: Math.round(parseFloat(cs.lineHeight)/parseFloat(cs.fontSize)*100)/100, rail: Math.round(rail.width), marker: getComputedStyle(mk).fontSize, hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth}})()`)
   ok('the reading column is at most 760px, 17px type, line height about 1.6', col.width <= 760 && col.font === '17px' && col.lh >= 1.55 && col.lh <= 1.65, col)
   ok('the rail is about 240px and there is no horizontal scroll at 1280px', col.rail >= 220 && col.rail <= 250 && !col.hscroll, col)
   ok('source markers are at least 12px', parseFloat(col.marker) >= 12, col)

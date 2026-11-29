@@ -6,14 +6,15 @@ import { useSyncExternalStore } from 'react'
 import { currentUser } from '@/mock/people'
 import { hasAnalysis } from '@/mock/studyAnalysis'
 import { now, uid } from './brief'
-import type { Line, PartKey } from './reportLines'
+import { valuesOf, type Line, type PartKey } from './reportLines'
 
 export const REPORT_STORAGE_KEY = 'pulseai-qual:report'
 /**
  * Bump when the stored shape changes. A report saved with an older shape is replaced by an empty one. Version 4 replaced sentence-level
- * approvals with block-level ones, so every approval saved before it is discarded (an approval of a sentence says nothing about a block).
+ * approvals with block-level ones. Version 5 compares an approval with the facts a block stands on, not its wording, so approvals saved before it
+ * (which carry no fact values) are discarded.
  */
-const SCHEMA = 4
+const SCHEMA = 5
 /** A saved report is only usable if it has the current shape. */
 export const isCurrentReport = (d: ReportDoc | undefined): d is ReportDoc => !!d && d.schema === SCHEMA
 
@@ -31,7 +32,7 @@ export type Sentence = { id: string; text: string; template?: string; cites: Cit
 export type BlockStatus = 'To review' | 'Approved' | 'Out of date' | 'Left out'
 
 /** What the block said when it was decided: every line's id and exact words, so an Out of date block can show old beside new. */
-export type LineSnapshot = { id: string; text: string }
+export type LineSnapshot = { id: string; text: string; values: string }
 
 /** The Researcher's decision on one block. Approval is per block, never per sentence. */
 export type BlockDecision = {
@@ -141,7 +142,8 @@ export function resetReport() {
 // ─── decisions: pure functions over a ReportDoc ─────────────────────────────
 
 type Who = { by: string }
-export type BlockRef = { id: string; fingerprint: string; lines: { id: string; text: string }[] }
+export type BlockRef = { id: string; fingerprint: string; lines: { id: string; text: string; values?: string; edited?: boolean; source?: { type: string }; directional?: boolean }[] }
+const snap = (lines: BlockRef['lines']) => lines.map((l) => ({ id: l.id, text: l.text, values: valuesOf(l) }))
 
 export const nextVersion = (d: ReportDoc) => d.published.length + 1
 
@@ -149,13 +151,13 @@ const logged = (d: ReportDoc, by: string, action: string, blockId: string, detai
 
 /** Approve a block as it reads now. Records who, when, which report version, and the fingerprint of what it said. Also used to re-approve an Out of date block. */
 export function approveBlock(d: ReportDoc, block: BlockRef, { by }: Who): ReportDoc {
-  const decision: BlockDecision = { status: 'Approved', by, at: now(), version: nextVersion(d), fingerprint: block.fingerprint, snapshot: block.lines.map((l) => ({ id: l.id, text: l.text })) }
+  const decision: BlockDecision = { status: 'Approved', by, at: now(), version: nextVersion(d), fingerprint: block.fingerprint, snapshot: snap(block.lines) }
   return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, d.decisions[block.id]?.status === 'Approved' ? 'Re-approved' : 'Approved', block.id) }
 }
 
 /** Leave a block out of the report. It stays in the workspace, counts as decided, and never reaches the client. */
 export function leaveOutBlock(d: ReportDoc, block: BlockRef, { by }: Who, reason?: string): ReportDoc {
-  const decision: BlockDecision = { status: 'Left out', by, at: now(), version: nextVersion(d), fingerprint: block.fingerprint, snapshot: block.lines.map((l) => ({ id: l.id, text: l.text })), ...(reason?.trim() ? { reason: reason.trim() } : {}) }
+  const decision: BlockDecision = { status: 'Left out', by, at: now(), version: nextVersion(d), fingerprint: block.fingerprint, snapshot: snap(block.lines), ...(reason?.trim() ? { reason: reason.trim() } : {}) }
   return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, 'Left out', block.id, reason?.trim() || undefined) }
 }
 

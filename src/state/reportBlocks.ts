@@ -16,7 +16,7 @@ import type { Basis, CodebookDoc } from './codebook'
 import { execOf, type BlockDecision, type BlockStatus, type LineSnapshot, type ReportDoc } from './report'
 import { acceptedItems, questionRows, type Accepted, type QuestionRow, type ReportInputs } from './reportInputs'
 import { renderTemplate, representativeQuotes, strengthFor } from './reportLogic'
-import { partsOf, verbatim, type Line, type PartKey } from './reportLines'
+import { partsOf, valuesOf, verbatim, type Line, type PartKey } from './reportLines'
 import { buildSummary, checkLine, strengthOf, type SummaryResult } from './reportSummary'
 import { speechCoverageLine } from './reportCoverage'
 import { proseSummary, questionProse } from './reportProse'
@@ -60,6 +60,8 @@ export type Block = {
   decision?: BlockDecision
   /** Out of date: what the block said when it was approved. */
   was?: LineSnapshot[]
+  /** Approved on the same facts, but the generator now words it differently. Offered as "A newer draft is available", never as Out of date. */
+  newerDraft?: boolean
 }
 
 export type Counts = {
@@ -89,8 +91,26 @@ export function questionGroupSummary(blocks: Block[]): string {
   return `${qs.length} ${qs.length === 1 ? 'question' : 'questions'} · ${qs.filter((b) => b.status === 'Approved').length} approved · ${flagged} flagged thin`
 }
 
-const fingerprintOf = (b: Pick<Block, 'kind' | 'lines' | 'footnote' | 'strength' | 'missing' | 'empty'>) =>
-  hash(JSON.stringify({ k: b.kind, l: b.lines.map((l) => [l.id, l.text, !!l.directional]), f: b.footnote ?? '', s: b.strength ?? null, m: b.missing ?? [], e: !!b.empty }))
+/**
+ * What a block stands on: the IDs of its sentences (so the accepted items behind it) and each sentence's fact values. Never the generated
+ * wording and never the generator or its templates, so a better draft does not undo an approval. A new draft shows as "newerDraft" instead.
+ */
+export const blockFingerprint = (b: Pick<Block, 'kind' | 'lines' | 'footnote' | 'strength' | 'missing' | 'empty'>) =>
+  hash(JSON.stringify({ k: b.kind, l: b.lines.map((l) => [l.id, valuesOf(l)]), f: (b.footnote ?? '').replace(/[^\d]+/g, ','), s: b.strength ?? null, m: b.missing ?? [], e: !!b.empty }))
+const fingerprintOf = blockFingerprint
+
+export type LineChange = { id: string; was?: string; now?: string }
+/** Only the sentences that changed since approval: a fact value moved, or a sentence was added or removed. Never unchanged text. */
+export function changedLines(was: LineSnapshot[], now: Pick<Line, 'id' | 'text' | 'values' | 'edited' | 'source' | 'directional'>[]): LineChange[] {
+  const out: LineChange[] = []
+  for (const w of was) {
+    const n = now.find((x) => x.id === w.id)
+    if (!n) out.push({ id: w.id, was: w.text })
+    else if (valuesOf(n) !== w.values) out.push({ id: w.id, was: w.text, now: n.text })
+  }
+  for (const n of now) if (!was.some((w) => w.id === n.id)) out.push({ id: n.id, now: n.text })
+  return out
+}
 
 /** Where a block stands, from the Researcher's decision on it. A left-out block stays left out. */
 export function statusOf(fingerprint: string, d: BlockDecision | undefined): BlockStatus {
@@ -132,7 +152,7 @@ export function reportModel(a: { studyId: string; doc: CodebookDoc; basis: Basis
   const accepted = acceptedItems(doc, basis, inputs)
   const rows = questionRows(doc, basis, inputs)
   const concepts0 = conceptRows(doc, basis)
-  const summary = inputs.prose ? proseSummary(inputs, accepted, rows, { choice: !!concepts0?.hasChoiceTask }) : buildSummary(inputs, accepted, rows)
+  const summary = inputs.prose ? proseSummary(inputs, accepted, rows, { choice: !!concepts0?.hasChoiceTask, concepts: concepts0?.rows ?? [] }) : buildSummary(inputs, accepted, rows)
   const drafts = findingDraftsOf(doc.studyId)
   const ctx = { doc, basis }
   const blocks: Block[] = []
@@ -144,7 +164,8 @@ export function reportModel(a: { studyId: string; doc: CodebookDoc; basis: Basis
     const fingerprint = fingerprintOf(b)
     const decision = report?.decisions[b.id]
     const status = statusOf(fingerprint, decision)
-    blocks.push({ ...b, fingerprint, status, decision, was: status === 'Out of date' ? decision?.snapshot : undefined })
+    const newerDraft = status === 'Approved' && !!decision?.snapshot.some((w) => b.lines.find((l) => l.id === w.id)?.text !== w.text)
+    blocks.push({ ...b, fingerprint, status, decision, was: status === 'Out of date' ? decision?.snapshot : undefined, newerDraft: newerDraft || undefined })
   }
 
   // 1. Executive summary.

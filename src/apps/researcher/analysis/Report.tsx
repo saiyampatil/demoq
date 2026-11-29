@@ -41,11 +41,15 @@ export function Report() {
   const audio = useAudioSummary(studyId)
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [groupOpen, setGroupOpen] = useState(false)
-  const [sel, setSel] = useState<{ blockId: string; lineId: string } | null>(null)
+  const [sel, setSel] = useState<{ blockId: string; lineId: string; all?: boolean } | null>(null)
   const [preview, setPreview] = useState<null | 'draft' | 'published'>(null)
   const [review2, setReview2] = useState<{ queue: string[]; total: number; done: number } | null>(null)
   const [regen, setRegen] = useState<string | null>(null)
   const [current, setCurrent] = useState<string | null>(null)
+  const [showNumbers, setShowNumbers] = useState(() => { try { return localStorage.getItem('a3-source-numbers') === '1' } catch { return false } })
+  const [hint, setHint] = useState(() => { try { return localStorage.getItem('a3-hint-dismissed') !== '1' } catch { return true } })
+  const toggleNumbers = () => setShowNumbers((v) => { try { localStorage.setItem('a3-source-numbers', v ? '0' : '1') } catch { /* not remembered */ } return !v })
+  const dismissHint = () => { setHint(false); try { localStorage.setItem('a3-hint-dismissed', '1') } catch { /* not remembered */ } }
   const [railQ, setRailQ] = useState(true)
   const [publishOpen, setPublishOpen] = useState(false)
   const [exportsOpen, setExportsOpen] = useState(false)
@@ -184,6 +188,11 @@ export function Report() {
       implications={implications}
       regenerating={regen === b.id}
       reviewing={review2?.queue[0] === b.id}
+      showNumbers={showNumbers}
+      onToggleNumbers={toggleNumbers}
+      onSources={(l: Line) => setSel({ blockId: b.id, lineId: l.id, all: true })}
+      hint={hint}
+      onDismissHint={dismissHint}
       {...extra}
     />
   )
@@ -337,7 +346,7 @@ export function Report() {
         </div>
       )}
 
-      {sel && byId.get(sel.blockId) && <SourcesDrawer studyId={studyId} doc={doc} basis={basis} inputs={inputs} blocks={blocks} block={byId.get(sel.blockId)!} lineId={sel.lineId} onSelect={(id) => setSel({ blockId: sel.blockId, lineId: id })} onClose={() => setSel(null)} onGoto={goto} />}
+      {sel && byId.get(sel.blockId) && <SourcesDrawer key={`${sel.blockId}-${sel.all ? 'all' : 'one'}`} startAll={sel.all} studyId={studyId} doc={doc} basis={basis} inputs={inputs} blocks={blocks} block={byId.get(sel.blockId)!} lineId={sel.lineId} onSelect={(id) => setSel({ blockId: sel.blockId, lineId: id })} onClose={() => setSel(null)} onGoto={goto} />}
 
       <Modal
         open={publishOpen}

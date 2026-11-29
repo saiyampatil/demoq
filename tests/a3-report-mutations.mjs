@@ -12,6 +12,8 @@ const F = {
   store: 'src/state/report.ts',
   fixture: 'src/state/reportFixture.ts',
   signals: 'src/state/signals.ts',
+  lines: 'src/state/reportLines.ts',
+  prose: 'src/state/reportProse.ts',
 }
 // [rule, file, find, replace]. `find` must occur exactly once.
 const M = [
@@ -26,14 +28,14 @@ const M = [
   ['counts agree', F.blocks, "approved: n('Approved'), leftOut", "approved: n('Approved') + n('Left out'), leftOut"],
   // Out of date
   ['out of date', F.blocks, "return d.fingerprint === fingerprint ? 'Approved' : 'Out of date'", "return 'Approved'"],
-  ['out of date', F.blocks, "l: b.lines.map((l) => [l.id, l.text, !!l.directional])", "l: []"],
+  ['out of date', F.blocks, "l: b.lines.map((l) => [l.id, valuesOf(l)])", "l: []"],
   // leave out
   ['left out stays left out', F.blocks, "if (d.status === 'Left out') return 'Left out'", "if (d.status === 'Left out' && d.fingerprint === fingerprint) return 'Left out'"],
   ['left out is decided', F.blocks, "decided: c.approved + c.leftOut,", "decided: c.approved,"],
   // decisions are recorded
-  ['approval records version', F.store, 'version: nextVersion(d), fingerprint: block.fingerprint, snapshot: block.lines.map((l) => ({ id: l.id, text: l.text })) }\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, d.decisions', 'version: 0, fingerprint: block.fingerprint, snapshot: block.lines.map((l) => ({ id: l.id, text: l.text })) }\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, d.decisions'],
+  ['approval records version', F.store, 'version: nextVersion(d), fingerprint: block.fingerprint, snapshot: snap(block.lines) }\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, d.decisions', 'version: 0, fingerprint: block.fingerprint, snapshot: snap(block.lines) }\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, d.decisions'],
   ['approval records fingerprint', F.store, "status: 'Approved', by, at: now(), version: nextVersion(d), fingerprint: block.fingerprint", "status: 'Approved', by, at: now(), version: nextVersion(d), fingerprint: ''"],
-  ['old approvals discarded', F.store, 'const SCHEMA = 4', 'const SCHEMA = 3'],
+  ['old approvals discarded', F.store, 'const SCHEMA = 5', 'const SCHEMA = 3'],
   ['leave out records reason', F.store, "...(reason?.trim() ? { reason: reason.trim() } : {}) }\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, 'Left out'", "}\n  return { ...d, decisions: { ...d.decisions, [block.id]: decision }, log: logged(d, by, 'Left out'"],
   // validator rules
   ['validator: 25 words', F.summary, 'export const MAX_SENTENCE_WORDS = 25', 'export const MAX_SENTENCE_WORDS = 30'],
@@ -84,6 +86,13 @@ const M = [
   ['thin evidence wording', F.blocks, "'No one answered.'", "'Nobody answered.'"],
   ['thin evidence: one person is not no one', F.blocks, 'if (q.n === 0) return', 'if (q.n <= 1) return'],
   ['thin evidence: one person is not no one', F.blocks, "? `No one answered; ${q.notAsked} of ${q.of} people were not asked.`", "? `Nobody answered; ${q.notAsked} of ${q.of} people were not asked.`"],
+  // facts, not wording (tests/a3-prose.mjs)
+  ['fingerprint: facts not wording', F.blocks, 'l: b.lines.map((l) => [l.id, valuesOf(l)])', 'l: b.lines.map((l) => [l.id, l.text])', 'tests/a3-prose.mjs'],
+  ['fingerprint: facts not wording', F.lines, "l.edited || l.source?.type === 'mine' ? `w:${l.text}`", "false ? `w:${l.text}`", 'tests/a3-prose.mjs'],
+  ['summary: rank words from the numbers', F.prose, "r === 1 ? 'first' : r === max ? 'last' : r === 2 ? 'second' : 'third'", "r === 1 ? 'last' : r === max ? 'first' : r === 2 ? 'second' : 'third'", 'tests/a3-prose.mjs'],
+  ['summary: rank words from the numbers', F.prose, "? `tied for ${w}` : w", "? w : w", 'tests/a3-prose.mjs'],
+  ['summary: digits budget', F.prose, 'overBudget(found, figures)', 'false', 'tests/a3-prose.mjs'],
+  ['summary: headline 30 words', F.prose, "maxWords: part === 'headline' ? PROSE_SUMMARY.headline : undefined", 'maxWords: 99', 'tests/a3-prose.mjs'],
   // prose (tests/a3-prose.mjs)
   ['prose: inference words are banned', F.summary, "const INFERENCE = /\\b(suggests?|shows that|indicates?|implies|likely|therefore|because|which means)\\b/i", "const INFERENCE = /\\b(zzzz)\\b/i", 'tests/a3-prose.mjs'],
   ['prose: inference words are banned', F.summary, "if (INFERENCE.test(own))", 'if (false)', 'tests/a3-prose.mjs'],

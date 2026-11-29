@@ -5,7 +5,7 @@ import { cn } from '@/components/cn'
 import { Modal } from '@/components/Modal'
 import { Tooltip } from '@/components/Tooltip'
 import { screenById, studyPath } from '@/routes/screens'
-import { checkEdit, type Block } from '@/state/reportBlocks'
+import { changedLines, checkEdit, type Block } from '@/state/reportBlocks'
 import type { Line, PartKey } from '@/state/reportLines'
 import { checkLine, PART_LABEL } from '@/state/reportSummary'
 import { usePopover } from '../themes/Bits'
@@ -60,9 +60,9 @@ function LineEditor({ b, l, onSave, onCancel, onReset }: { b: Block; l: Line; on
   )
 }
 
-function EditableLines({ b, selectedLine, onOpenLine, acts, editing }: { b: Block; selectedLine?: string; onOpenLine?: (l: Line) => void; acts: BlockActs; editing: boolean }) {
+function EditableLines({ b, selectedLine, onOpenLine, acts, editing, cite }: { b: Block; selectedLine?: string; onOpenLine?: (l: Line) => void; acts: BlockActs; editing: boolean; cite?: Cite }) {
   const [editId, setEditId] = useState<string | null>(null)
-  if (!editing) return <Bullets lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} />
+  if (!editing) return <Bullets lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} showNumbers={cite?.showNumbers} onSources={cite?.onSources} />
   return (
     <ul className="flex flex-col gap-2">
       {b.lines.map((l) => (
@@ -81,7 +81,9 @@ function EditableLines({ b, selectedLine, onOpenLine, acts, editing }: { b: Bloc
   )
 }
 
-function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implications, studyId }: { b: Block; selectedLine?: string; onOpenLine?: (l: Line) => void; acts: BlockActs; editing: boolean; preview?: boolean; implications: string; studyId: string }) {
+type Cite = { showNumbers?: boolean; onSources?: (l: Line) => void }
+
+function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implications, studyId, cite }: { b: Block; selectedLine?: string; onOpenLine?: (l: Line) => void; acts: BlockActs; editing: boolean; preview?: boolean; implications: string; studyId: string; cite: Cite }) {
   const parts: PartKey[] = ['study', 'who', 'found', 'firm']
   const mine = b.draft === 'mine'
   return (
@@ -94,7 +96,18 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
       )}
       {b.empty && !preview && <p className="rounded-sm border border-dashed border-mist-strong px-3 py-2 text-sm text-graphite" data-testid="exec-empty">Nothing is approved in Emotion & behaviour yet. Approve insights there to fill this report.</p>}
       {!mine && b.prose && !editing ? (
-        <Prose lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} paragraphs={[b.lines.filter((l) => l.part === 'study' || l.part === 'who'), b.lines.filter((l) => l.part === 'found'), b.lines.filter((l) => l.part === 'firm')].filter((g) => g.length)} />
+        <div className="flex flex-col gap-4" data-testid="exec-sections">
+          {([['headline', null], ['study', 'The study'], ['found', 'What we found'], ['firm', 'How firm this is']] as [PartKey, string | null][]).map(([k, label]) => {
+            const ls = b.lines.filter((l) => l.part === k || (k === 'study' && l.part === 'who'))
+            if (!ls.length) return null
+            return (
+              <section key={k} className="flex flex-col gap-1" data-part={k}>
+                {label && <h3 className="text-[13px] font-medium text-graphite">{label}</h3>}
+                <Prose lines={ls} selectedId={selectedLine} onOpen={onOpenLine} showNumbers={cite.showNumbers} onSources={preview ? undefined : cite.onSources} className={k === 'headline' ? 'text-[20px] leading-snug font-semibold' : undefined} />
+              </section>
+            )
+          })}
+        </div>
       ) : mine ? (
         <div className="flex flex-col gap-3">
           {parts.map((k) => {
@@ -117,7 +130,7 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
           return (
             <div key={k} className="flex flex-col gap-1" data-part={k}>
               <p className="text-xs font-medium text-graphite">{PART_LABEL[k]}</p>
-              <EditableLines b={{ ...b, lines: ls }} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing} />
+              <EditableLines b={{ ...b, lines: ls }} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing} cite={cite} />
             </div>
           )
         })
@@ -153,6 +166,33 @@ function Note({ b, acts }: { b: Block; acts: BlockActs }) {
   )
 }
 
+/** A slim amber bar under the header: how many sentences changed since approval, with only those sentences on request. Red is for errors only. */
+function OutOfDate({ b }: { b: Block }) {
+  const [open, setOpen] = useState(false)
+  const changes = changedLines(b.was ?? [], b.lines)
+  const k = changes.length
+  return (
+    <div className="border-y border-pending-line bg-pending-bg px-4 py-2 text-sm text-pending-fg" data-testid="out-of-date">
+      <p className="flex flex-wrap items-center gap-x-2">
+        <span data-testid="ood-summary">Out of date · {k} {k === 1 ? 'sentence' : 'sentences'} changed since you approved this.</span>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="ood-toggle" className="min-h-9 rounded-xs font-medium underline-offset-2 hover:underline">See changes {open ? '▴' : '▾'}</button>
+      </p>
+      {open && (
+        <ul className="mt-1 flex max-h-[240px] flex-col gap-2 overflow-y-auto pr-1" data-testid="ood-list">
+          {changes.map((c) => (
+            <li key={c.id} className="rounded-sm bg-surface/70 p-2 text-ink" data-testid="ood-change">
+              {c.was && <p><span className="mr-1.5 text-xs font-semibold text-pending-fg uppercase">Was</span>{c.was}</p>}
+              {c.now && <p><span className="mr-1.5 text-xs font-semibold text-pending-fg uppercase">Now</span>{c.now}</p>}
+              {!c.was && <p className="text-xs text-graphite">New since you approved it</p>}
+              {!c.now && <p className="text-xs text-graphite">No longer in this block</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function MoreMenu({ items }: { items: { label: string; onClick?: () => void; to?: string; testid: string }[] }) {
   const p = usePopover()
   if (!items.length) return null
@@ -174,9 +214,10 @@ function MoreMenu({ items }: { items: { label: string; onClick?: () => void; to?
   )
 }
 
-export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedLine, onOpenLine, implications, regenerating, reviewing }: {
-  b: Block; open: boolean; onToggle: () => void; preview?: boolean; studyId: string; acts: BlockActs; selectedLine?: string; onOpenLine?: (l: Line) => void; implications: string; regenerating?: boolean; reviewing?: boolean
+export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedLine, onOpenLine, implications, regenerating, reviewing, showNumbers, onToggleNumbers, onSources, hint, onDismissHint }: {
+  b: Block; open: boolean; onToggle: () => void; preview?: boolean; studyId: string; acts: BlockActs; selectedLine?: string; onOpenLine?: (l: Line) => void; implications: string; regenerating?: boolean; reviewing?: boolean; showNumbers?: boolean; onToggleNumbers?: () => void; onSources?: (l: Line) => void; hint?: boolean; onDismissHint?: () => void
 }) {
+  const cite: Cite = { showNumbers: showNumbers && !preview, onSources: preview ? undefined : onSources }
   const [editing, setEditing] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -189,6 +230,8 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
     ...(canEdit ? [{ label: editing ? 'Done editing' : 'Edit', onClick: () => setEditing((e) => !e), testid: 'edit' }] : []),
     ...(!editable && b.kind !== 'thin' && b.status !== 'Left out' ? [{ label: 'Edit in Emotion & behaviour', to: toA2, testid: 'edit-in-a2' }] : []),
     ...(editable && b.status !== 'Left out' ? [{ label: 'Regenerate', onClick: () => setConfirm(true), testid: 'regenerate' }] : []),
+    ...(b.newerDraft ? [{ label: 'A newer draft is available · Regenerate', onClick: () => setConfirm(true), testid: 'newer-draft' }] : []),
+    ...(onToggleNumbers && b.kind !== 'thin' ? [{ label: showNumbers ? 'Hide source numbers' : 'Show source numbers', onClick: onToggleNumbers, testid: 'toggle-numbers' }] : []),
     ...(b.status === 'Approved' ? [{ label: 'Put back to review', onClick: () => acts.reopen(b), testid: 'put-back' }] : []),
     ...(b.status !== 'Left out' ? [{ label: 'Leave out', onClick: () => setLeaving(true), testid: 'leave-out' }] : []),
   ]
@@ -201,6 +244,7 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
         <div className="min-w-0 flex-1 pt-0.5">
           {b.kicker && <p className="text-xs text-graphite">{b.kicker}</p>}
           <h2 className="text-base leading-snug font-semibold text-ink">{b.number ? <span className="mr-1.5 text-graphite tabular-nums">{b.number}.</span> : null}{b.title}</h2>
+          {hint && b.kind === 'exec' && !preview && <p className="mt-1 flex items-center gap-1 text-[13px] text-graphite" data-testid="hint">Click any sentence to see where it comes from.<button type="button" onClick={onDismissHint} aria-label="Dismiss hint" className="min-h-9 min-w-9 rounded-xs text-graphite hover:bg-haze">×</button></p>}
           {b.strength && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-graphite">
               <span className={cn('rounded-full border px-2 py-0.5 font-semibold', b.strength.label === 'Strong' ? 'border-positive-line bg-positive-bg text-positive-fg' : 'border-pending-line bg-pending-bg text-pending-fg')} data-testid="strength">{b.strength.label}</span>
@@ -228,20 +272,14 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
           </div>
         )}
       </header>
+      {b.status === 'Out of date' && b.was && !preview && <OutOfDate b={b} />}
       <Collapse open={open}>
         <div className="flex flex-col gap-3 border-t border-mist px-4 py-4 sm:px-5">
-          {b.status === 'Out of date' && b.was && !preview && (
-            <div className="grid gap-3 rounded-sm border border-negative-line bg-negative-bg p-3 text-sm sm:grid-cols-2" data-testid="out-of-date">
-              <div><p className="text-xs font-semibold text-negative-fg uppercase">When you approved it</p><ul className="mt-1 flex flex-col gap-1">{b.was.map((w) => <li key={w.id} className="text-ink">{w.text}</li>)}</ul></div>
-              <div><p className="text-xs font-semibold text-negative-fg uppercase">Now</p><ul className="mt-1 flex flex-col gap-1">{b.lines.map((w) => <li key={w.id} className="text-ink">{w.text}</li>)}</ul></div>
-              <p className="text-xs text-negative-fg sm:col-span-2">What this block rests on changed after you approved it. Nothing was rewritten.</p>
-            </div>
-          )}
           {b.kind === 'exec' ? (
-            <ExecBody b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing} preview={preview} implications={implications} studyId={studyId} />
+            <ExecBody b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing} preview={preview} implications={implications} studyId={studyId} cite={cite} />
           ) : b.kind === 'question' ? (
             <>
-              {b.lines.length > 0 ? (b.prose && !(editing && !preview) ? <Prose lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} /> : <EditableLines b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing && !preview} />) : <p className="text-sm text-graphite">No finding sentence yet for this question.</p>}
+              {b.lines.length > 0 ? (b.prose && !(editing && !preview) ? <Prose lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} showNumbers={cite.showNumbers} onSources={cite.onSources} /> : <EditableLines b={b} selectedLine={selectedLine} onOpenLine={onOpenLine} acts={acts} editing={editing && !preview} cite={cite} />) : <p className="text-sm text-graphite">No finding sentence yet for this question.</p>}
               {b.flag && <p className="flex items-start gap-1.5 rounded-sm border border-pending-line bg-pending-bg px-3 py-2 text-sm text-pending-fg" data-testid="flag"><span aria-hidden>⚑</span>{b.flag}</p>}
               {!!b.quotes?.length && (
                 <ul className="flex flex-col gap-1" data-testid="quotes">
@@ -251,7 +289,7 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
             </>
           ) : (
             <>
-              <Bullets lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} />
+              <Bullets lines={b.lines} selectedId={selectedLine} onOpen={onOpenLine} showNumbers={cite.showNumbers} onSources={cite.onSources} />
               {b.footnote && <p className="text-xs text-graphite tabular-nums" data-testid="footnote">{b.footnote}</p>}
             </>
           )}

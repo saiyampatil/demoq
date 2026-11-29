@@ -40,24 +40,55 @@ export function Marker({ n, onClick, label }: { n: number; onClick?: () => void;
   )
 }
 
-/** Sentences as one running paragraph. Each sentence opens its sources; the marker after it does too. */
-export function Prose({ lines, selectedId, onOpen, paragraphs }: { lines: Line[]; selectedId?: string; onOpen?: (l: Line) => void; paragraphs?: Line[][] }) {
+const sourceKey = (l: Line) => { const x = l.source as Record<string, string>; return `${x.type}:${x.id ?? x.what ?? x.section ?? ''}` }
+const distinctSources = (ls: Line[]) => new Set(ls.map(sourceKey)).size
+
+/** "Sources · n": how many distinct sources stand behind a paragraph. Opens the drawer listing each sentence's source. */
+export function SourcesChip({ lines, onClick }: { lines: Line[]; onClick?: () => void }) {
+  if (!onClick || !lines.length) return null
+  return <button type="button" onClick={onClick} data-testid="sources-chip" className="ml-1 inline-flex min-h-9 items-center rounded-full border border-mist px-2.5 text-[13px] whitespace-nowrap text-graphite hover:bg-haze hover:text-ink">Sources · {distinctSources(lines)}</button>
+}
+
+/** Arrow keys move between the sentences of a block; Enter (the button's own) opens the drawer. */
+const arrows = (e: React.KeyboardEvent) => {
+  const k = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+  if (!k) return
+  const all = [...((e.currentTarget as HTMLElement).closest('[data-testid=block]') ?? document).querySelectorAll<HTMLElement>('[data-testid=sentence-btn]')]
+  const at = all.indexOf(e.target as HTMLElement)
+  if (at < 0) return
+  e.preventDefault()
+  all[Math.min(all.length - 1, Math.max(0, at + k))]?.focus()
+}
+
+/** Sentences as one running paragraph. Each sentence is a button: a soft highlight and a tip on hover, a ring on focus, the drawer on click. No numbers unless asked. */
+export function Prose({ lines, selectedId, onOpen, paragraphs, showNumbers, showDirectional, onSources, className }: { lines: Line[]; selectedId?: string; onOpen?: (l: Line) => void; paragraphs?: Line[][]; showNumbers?: boolean; showDirectional?: boolean; onSources?: (l: Line) => void; className?: string }) {
   const groups = paragraphs ?? [lines]
   let n = 0
   return (
-    <div className="flex flex-col gap-4" data-testid="prose">
+    <div className="flex flex-col gap-4" data-testid="prose" onKeyDown={arrows}>
       {groups.map((g, gi) => (
-        <p key={gi} className="text-[17px] leading-[1.6] text-ink" data-testid="paragraph">
+        <p key={gi} className={cn('text-[17px] leading-[1.6] text-ink', className)} data-testid="paragraph">
           {g.map((l) => {
             n += 1
             return (
-              <span key={l.id} data-line={l.id} data-testid="sentence" className={cn('rounded-xs', selectedId === l.id && 'bg-iris-50')}>
-                <span onClick={() => onOpen?.(l)} className={cn(onOpen && 'cursor-pointer hover:bg-haze')}>{l.text}</span>
-                {l.directional && <DirectionalTag />}
-                <Marker n={n} onClick={() => onOpen?.(l)} label={l.text.slice(0, 40)} />{' '}
+              <span key={l.id} data-line={l.id} data-testid="sentence">
+                <span
+                  role="button"
+                  tabIndex={onOpen ? 0 : -1}
+                  aria-disabled={!onOpen}
+                  data-testid="sentence-btn"
+                  onClick={() => onOpen?.(l)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen?.(l) } }}
+                  title="Where this comes from"
+                  aria-label={`${l.text} Where this comes from.`}
+                  className={cn('rounded-xs', onOpen && 'cursor-pointer hover:bg-iris-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-iris-600', selectedId === l.id && 'bg-iris-50')}
+                >{l.text}</span>
+                {showDirectional && l.directional && <DirectionalTag />}
+                {showNumbers && <Marker n={n} onClick={() => onOpen?.(l)} label={l.text.slice(0, 40)} />}{' '}
               </span>
             )
           })}
+          <SourcesChip lines={g} onClick={onSources && g[0] ? () => onSources(g[0]) : undefined} />
         </p>
       ))}
     </div>
@@ -76,9 +107,10 @@ export function RailMark({ status }: { status: BlockStatus }) {
 }
 
 /** One shared bullet list for every block that lists findings. A bullet opens its sources. */
-export function Bullets({ lines, selectedId, onOpen, quiet }: { lines: Line[]; selectedId?: string; onOpen?: (l: Line) => void; quiet?: boolean }) {
+export function Bullets({ lines, selectedId, onOpen, showNumbers, onSources }: { lines: Line[]; selectedId?: string; onOpen?: (l: Line) => void; showNumbers?: boolean; onSources?: (l: Line) => void }) {
   return (
-    <ul className="flex flex-col" data-testid="bullets">
+    <>
+    <ul className="flex flex-col" data-testid="bullets" onKeyDown={arrows}>
       {lines.map((l, i) => (
         <li key={l.id} data-testid="bullet" data-line={l.id} className="flex gap-2">
           <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-graphite/60" />
@@ -86,16 +118,20 @@ export function Bullets({ lines, selectedId, onOpen, quiet }: { lines: Line[]; s
             type="button"
             onClick={() => onOpen?.(l)}
             disabled={!onOpen}
+            data-testid="sentence-btn"
+            title="Where this comes from"
             className={cn('min-h-9 flex-1 rounded-xs border-l-2 px-2 py-1.5 text-left text-base leading-[1.6]', selectedId === l.id ? 'border-iris-600 bg-iris-50' : 'border-transparent hover:bg-haze', !onOpen && 'cursor-default hover:bg-transparent')}
           >
             {l.lead && <span className="mr-1.5 text-xs font-medium text-graphite">{l.lead}</span>}
             <span className="text-ink">{l.text}</span>
             {l.directional && <DirectionalTag />}
-            {!quiet && <sup className="ml-0.5 text-xs text-iris-700" aria-hidden>{i + 1}</sup>}
+            {showNumbers && <sup className="ml-0.5 text-xs text-iris-700" aria-hidden>{i + 1}</sup>}
           </button>
         </li>
       ))}
     </ul>
+    {onSources && <div className="pl-4"><SourcesChip lines={lines} onClick={lines[0] ? () => onSources(lines[0]) : undefined} /></div>}
+    </>
   )
 }
 

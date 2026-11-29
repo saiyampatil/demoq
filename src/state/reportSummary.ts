@@ -23,7 +23,7 @@ export const SUMMARY_WORDS = { target: [120, 220], cap: 250 } as const
 /** How many accepted items the "What we found" part carries. */
 export const MAX_FOUND = 4
 
-export const PART_LABEL: Record<PartKey, string> = { study: 'The study', who: 'Who took part', found: 'What we found', firm: 'How firm this is' }
+export const PART_LABEL: Record<PartKey, string> = { headline: '', study: 'The study', who: 'Who took part', found: 'What we found', firm: 'How firm this is' }
 
 // ─── the validator ──────────────────────────────────────────────────────────
 // Failures block the sentence. It wraps the shared narration validator (never loosened here) and adds what only this page needs.
@@ -255,3 +255,7 @@ export function fitToCap(lines: Line[], cap: number = SUMMARY_WORDS.cap): { line
   return { lines: out, words: total }
 }
 
+
+/** Digits budget: how many "n of N" figures a paragraph may carry. Words and ranks carry the rest. */
+export const figureCount = (text: string) => (text.match(/\d+ of (?:the |those )?\d+/g) ?? []).length
+export const overBudget = (lines: { text: string }[], max: number) => lines.reduce((n, l) => n + figureCount(l.text), 0) > max
