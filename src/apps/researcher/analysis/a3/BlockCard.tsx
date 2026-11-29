@@ -103,7 +103,7 @@ function ExecBody({ b, selectedLine, onOpenLine, acts, editing, preview, implica
             return (
               <section key={k} className="flex flex-col gap-1" data-part={k}>
                 {label && <h3 className="text-[13px] font-medium text-graphite">{label}</h3>}
-                <Prose lines={ls} selectedId={selectedLine} onOpen={onOpenLine} showNumbers={cite.showNumbers} onSources={preview ? undefined : cite.onSources} className={k === 'headline' ? 'text-[20px] leading-snug font-semibold' : undefined} />
+                <Prose lines={ls} selectedId={selectedLine} onOpen={onOpenLine} showNumbers={cite.showNumbers} onSources={preview ? undefined : cite.onSources} />
               </section>
             )
           })}
@@ -243,7 +243,7 @@ export function BlockCard({ b, open, onToggle, preview, studyId, acts, selectedL
         </button>
         <div className="min-w-0 flex-1 pt-0.5">
           {b.kicker && <p className="text-xs text-graphite">{b.kicker}</p>}
-          <h2 className="text-base leading-snug font-semibold text-ink">{b.number ? <span className="mr-1.5 text-graphite tabular-nums">{b.number}.</span> : null}{b.title}</h2>
+          <h2 className="text-lg leading-snug font-semibold text-ink" data-testid="block-title">{b.number ? <span className="mr-1.5 text-graphite tabular-nums">{b.number}.</span> : null}{b.title}</h2>
           {hint && b.kind === 'exec' && !preview && <p className="mt-1 flex items-center gap-1 text-[13px] text-graphite" data-testid="hint">Click any sentence to see where it comes from.<button type="button" onClick={onDismissHint} aria-label="Dismiss hint" className="min-h-9 min-w-9 rounded-xs text-graphite hover:bg-haze">×</button></p>}
           {b.strength && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-graphite">
