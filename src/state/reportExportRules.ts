@@ -3,6 +3,8 @@
 
 /** Words and phrases no file may print. */
 export const BANNED = [/\bfelt\b/i, /\bemotion score\b/i, /\bhigh emotion\b/i, /\bmicro-?expressions?\b/i, /\bsignals?\b/i, /\btelemetry\b/i, /\bpulled against\b/i, /\bargued for\b/i, /\bcomplained\b/i, /\buncertain\b/i, /\bfits\b/i]
+/** The words above, as they read in a message. In the same order as BANNED. */
+export const BANNED_WORDS = ['felt', 'emotion score', 'high emotion', 'micro-expression', 'signals', 'telemetry', 'pulled against', 'argued for', 'complained', 'uncertain', 'fits']
 /** Internal fit keys that must go through FIT_LABEL before anything is printed. */
 export const RAW_FIT_KEYS = [/\bpulls against\b/i]
 export const PERCENT = /%|\bpercent\b/i

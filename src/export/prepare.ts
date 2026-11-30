@@ -15,6 +15,6 @@ export function prepareExport(v: PublishedVersion): Prepared {
   }
   // The validator is the one gate: a version that breaks a rule is refused, with the first problem named.
   const problems = validateExport(model)
-  if (problems.length) return { ok: false, reason: `This version cannot be exported: ${problems[0]}` }
+  if (problems.length) return { ok: false, reason: `This published version cannot be exported: ${problems[0]}. Publish again to replace it.` }
   return { ok: true, model, memo: planMemo(model) }
 }

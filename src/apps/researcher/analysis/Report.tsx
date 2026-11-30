@@ -5,6 +5,7 @@ import { Button } from '@/components/Button'
 import { cn } from '@/components/cn'
 import { Modal } from '@/components/Modal'
 import { ExportsDialog } from './a3/ExportsDialog'
+import { prepareExport } from '@/export/prepare'
 import { EmptyState, LoadingState } from '@/components/States'
 import { Tooltip } from '@/components/Tooltip'
 import { useToast } from '@/components/Toast'
@@ -60,6 +61,9 @@ export function Report() {
   const blocks = model?.blocks ?? []
   const isOpen = useCallback((b: Block) => open[b.id] ?? true, [open])
   const byId = useMemo(() => new Map(blocks.map((b) => [b.id, b])), [blocks])
+  // A published version is frozen. If its words break a rule (it was published before the rule or the wording was fixed), no file can be made from it, and the way out is to publish again.
+  const lastPublished = report?.published.at(-1)
+  const refusal = useMemo(() => { if (!lastPublished) return undefined; const p = prepareExport(lastPublished); return p.ok ? undefined : p.reason }, [lastPublished])
 
   const goto = useCallback((id: string) => {
     if (id.startsWith('q:')) setGroupOpen(true)
@@ -270,6 +274,11 @@ export function Report() {
         {' · '}{inputs.people} people ({inputs.segments.map((g) => `${g.n} ${g.noun}`).join(', ')})
       </p>
       {stale && <Banner tone="warning" title="Review changed after the codebook was built" actions={<Button size="sm" to={studyPath(studyId, screenById.A1)}>Update the codebook</Button>}>The counts below follow Review. Update the codebook so they match.</Banner>}
+      {last && refusal && (
+        <Banner tone="warning" title={`Version ${last.version} can’t be exported`} actions={<Button size="sm" variant="primary" disabled={!c.ready} onClick={() => setPublishOpen(true)} data-testid="republish-refused">Republish as version {nextVersion(report!)}</Button>}>
+          <span data-testid="refused">{refusal}</span>
+        </Banner>
+      )}
       {last && changes.length > 0 && (
         <Banner tone="warning" title={`Changes since version ${last.version}`} actions={<Button size="sm" variant="primary" disabled={!c.ready} onClick={() => setPublishOpen(true)} data-testid="republish">Republish as version {nextVersion(report!)}</Button>}>
           <ul className="list-disc pl-4" data-testid="changes">{changes.map((x) => <li key={x}>{x}</li>)}</ul>
@@ -328,7 +337,7 @@ export function Report() {
 
       <WizardFooter previous={{ to: studyPath(studyId, screenById.A2), label: 'Emotion & behaviour', text: 'Back to Emotion & behaviour' }} message={<span data-testid="report-status">{c.approved} of {c.total} blocks approved{c.leftOut ? ` · ${c.leftOut} left out` : ''}</span>}>
         {c.undecided > 0 && <Button variant="primary" onClick={startReview} data-testid="review-blocks">Review {plural(c.undecided, 'block')}</Button>}
-        {last && changes.length === 0 ? (
+        {last && changes.length === 0 && !refusal ? (
           <span className="inline-flex min-h-9 items-center text-sm font-medium text-positive-fg" data-testid="published-note">✓ Published v{last.version}, no changes since</span>
         ) : (
           <Tooltip content={c.ready ? 'Freezes this report exactly as shown. Nothing is sent.' : `Still to decide: ${leftToDo.map(shortName).join(', ')}`} focusable align="right">

@@ -3,7 +3,7 @@
 // unaccepted AI text or an excluded session: none of them are in a published version. Pure: no React, no DOM, no storage.
 // The Researcher's implications and block notes are never read. The validator at the bottom is the one gate every file passes.
 import type { PubConcept, PubFacts, PubQuote, PubSource, PubTheme, PublishedBlock, PublishedVersion, ReportDoc } from './report'
-import { BANNED, mostProblem, PERCENT, RAW_FIT_KEYS } from './reportExportRules'
+import { BANNED, BANNED_WORDS, mostProblem, PERCENT, RAW_FIT_KEYS } from './reportExportRules'
 import { mmss } from './reportExportFormat'
 
 export type ExSentence = {
@@ -104,9 +104,9 @@ export function validateExport(m: ExportModel): string[] {
   if (!m.acceptedBy.length) add('Nobody is recorded as having accepted the blocks')
   const accepted = new Set(m.header.acceptedPeople)
   for (const t of exportStrings(m)) {
-    if (PERCENT.test(t)) add(`A percentage: “${t.slice(0, 80)}”`)
-    for (const b of BANNED) if (b.test(t)) add(`Banned word ${b}: “${t.slice(0, 80)}”`)
-    for (const b of RAW_FIT_KEYS) if (b.test(t)) add(`A raw fit key, not its label: “${t.slice(0, 80)}”`)
+    if (PERCENT.test(t)) add(`it has a percentage: “${t.slice(0, 80)}”`)
+    BANNED.forEach((b, i) => { if (b.test(t)) add(`it says “${BANNED_WORDS[i]}”, a word we never print: “${t.slice(0, 80)}”`) })
+    for (const b of RAW_FIT_KEYS) if (b.test(t)) add(`it has a raw fit key, not its label: “${t.slice(0, 80)}”`)
     if (/\{[^}]*\}|\[\?\]/.test(t)) add(`An unresolved template: “${t.slice(0, 80)}”`)
     for (const id of t.match(/P-\d{4}/g) ?? []) if (!accepted.has(id)) add(`${id} is not in an accepted session`)
   }

@@ -110,6 +110,30 @@ try {
   const snap2 = await b.evaluate(`JSON.parse(localStorage.getItem('pulseai-qual:report'))[${q(STUDY)}].published.at(-1)`)
   ok('and it holds the new version\'s sentences, all of them', snap2.version === 2 && snap2.blocks.flatMap((x) => x.lines.map((l) => norm(l.text))).every((t) => m2.body.includes(t)))
   await closeDialog()
+  // ═══ a frozen version that breaks a rule can be replaced ═══
+  // An old published version (made before a wording was fixed) is frozen with its words. No file can be made from it, and "no changes since" must not
+  // be the end of the road: the footer and a banner offer Republish, and the dialog says why.
+  await b.goto('/researcher'); await b.evaluate('localStorage.clear(); sessionStorage.clear(); true')
+  await b.goto(URL); await b.waitFor('Built on'); await b.sleep(2500)
+  for (let i = 0; i < 16; i++) { if (!(await b.evaluate(`(()=>{const e=document.querySelector('[data-testid=approve]'); if(!e||e.disabled) return false; e.click(); return true})()`))) break; await b.sleep(150) }
+  await click('[data-testid=publish]'); await click('[data-testid=publish-confirm]'); await b.sleep(700)
+  await b.poll(`!!document.querySelector('[data-testid=published-note]')`, 6000)
+  ok('a good version: "Published v1, no changes since", no refusal banner, no Republish button', (await b.evaluate(`!!document.querySelector('[data-testid=published-note]')`)) && !(await b.evaluate(`!!document.querySelector('[data-testid=refused]') || !!document.querySelector('[data-testid=publish]')`)))
+  await b.evaluate(`(()=>{const k='pulseai-qual:report'; const d=JSON.parse(localStorage.getItem(k)); const v=d[${q(STUDY)}].published.at(-1); v.blocks.find(x=>x.kind==='question').lines[0].text += ' It felt right to them.'; localStorage.setItem(k, JSON.stringify(d)); return true})()`)
+  await b.goto(`/researcher/studies/${STUDY}/analysis/report`); await b.waitFor('Built on'); await b.sleep(2500)
+  ok('a frozen version with a banned word is not "no changes since": a banner says version 1 can\'t be exported, and why', !(await b.evaluate(`!!document.querySelector('[data-testid=published-note]')`)) && /can’t be exported/.test((await text('[role=alert], [data-testid=refused]')) ?? '') || /felt/.test((await text('[data-testid=refused]')) ?? ''), await text('[data-testid=refused]'))
+  ok('the reason names the word and says to publish again', /“felt”/.test((await text('[data-testid=refused]')) ?? '') && /Publish again to replace it\./.test((await text('[data-testid=refused]')) ?? ''), await text('[data-testid=refused]'))
+  ok('and the footer offers "Republish as version 2"', /Republish as version 2/.test((await text('[data-testid=publish]')) ?? ''))
+  await openDialog()
+  ok('the dialog keeps the memo disabled and gives the same reason', (await b.evaluate(`document.querySelector('[data-testid=export-memo]').disabled`)) && /“felt”/.test((await text('[data-testid=reason-memo]')) ?? ''), await text('[data-testid=reason-memo]'))
+  await closeDialog()
+  await click('[data-testid=republish-refused]'); await click('[data-testid=publish-confirm]'); await b.sleep(800)
+  await b.poll(`!!document.querySelector('[data-testid=published-note]')`, 6000)
+  ok('after republishing there is no refusal and the note is back', !(await b.evaluate(`!!document.querySelector('[data-testid=refused]')`)) && (await b.evaluate(`!!document.querySelector('[data-testid=published-note]')`)))
+  await openDialog()
+  const m3 = await download()
+  ok('the memo downloads from version 2, without the tampered sentence', m3.name.includes('memo - v2 - ') && !m3.body.includes('felt right'), m3.name)
+  await closeDialog()
 } catch (e) {
   failures.push(`stopped: ${e.message}`)
 }

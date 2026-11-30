@@ -175,6 +175,8 @@ function suite(STUDY) {
   const firstSentence = (mm) => mm.exec?.sentences[0] ?? mm.questions[0].sentences[0]
   bad((mm) => { firstSentence(mm).text += ' That is 40% of them.' }, 'a percent sign')
   bad((mm) => { firstSentence(mm).text += ' About ten percent.' }, 'the word percent')
+  bad((mm) => { firstSentence(mm).text += ' It felt right.' }, 'the word felt, and says which word in plain terms')
+  ok(`${tag}: the refusal names the word in plain words`, (() => { const mm = JSON.parse(JSON.stringify(model)); (mm.exec?.sentences[0] ?? mm.questions[0].sentences[0]).text += ' It felt right.'; return rx.validateExport(mm).some((p) => p.startsWith('it says “felt”, a word we never print')) })())
   for (const w of ['felt', 'emotion score', 'high emotion', 'micro-expression', 'signals', 'telemetry', 'pulled against', 'argued for', 'complained', 'uncertain', 'fits']) bad((mm) => { firstSentence(mm).text += ` The ${w} here.` }, `the banned word “${w}”`)
   bad((mm) => { firstSentence(mm).text += ' Pulls against the words.' }, 'a raw fit key (Pulls against)')
   bad((mm) => { firstSentence(mm).text = 'Most people, 5 of 10, said it.' }, '“most” with exactly half')
