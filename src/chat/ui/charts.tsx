@@ -28,7 +28,7 @@ export function BarChart({ title, bars, onOpen }: { title: string; bars: (CountR
       <p className="text-sm font-medium text-ink">{title}</p>
       {bars.map((r, i) => (
         <button key={r.label} type="button" onClick={() => onOpen(r)} className="group flex flex-col gap-1.5 rounded-xs py-1 text-left focus-visible:outline-2 focus-visible:outline-iris-600" aria-label={`${r.label}: ${r.n} of ${r.of} people. View ${r.quotes?.length ?? 0} quotes.`}>
-          <span className="flex items-baseline justify-between gap-2 text-sm"><span className="text-ink">{r.label}</span><span className="tabular-nums text-ink" data-testid="chart-label">{r.n} of {r.of} people</span></span>
+          <span className="flex items-baseline justify-between gap-2 text-sm"><span className="text-ink">{r.label}</span><span className="text-ink" data-testid="chart-label">{r.n} of {r.of} people</span></span>
           <Bar n={r.n} of={r.of} index={i} />
           {(r.quotes?.length ?? 0) > 0 && <span className="text-[13px] text-iris-700 underline opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" data-testid="view-quotes">View {r.quotes!.length} quotes</span>}
         </button>
@@ -48,7 +48,7 @@ export function ConceptRows({ rows }: { rows: ConceptVis[] }) {
               <span className="text-xs text-graphite">{m.label}</span>
               <span className="flex flex-col gap-1"><Bar n={m.n} of={m.of} index={i} tone={m.key === 'showed' ? 'bg-face-accent' : 'bg-iris-300'} /></span>
               <span />
-              <span className="text-xs tabular-nums text-graphite" data-testid="concept-count">{m.n} of {m.of} people{m.basis ? ` ${m.basis.replace(/^of \d+ /, '')}` : ''}</span>
+              <span className="text-xs text-graphite" data-testid="concept-count">{m.n} of {m.of} people{m.basis ? ` ${m.basis.replace(/^of \d+ /, '')}` : ''}</span>
             </div>
           ))}
         </div>

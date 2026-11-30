@@ -5,7 +5,7 @@ import { hasVideo } from '@/mock/emotion'
 import { STUDY_SEEDS, sessionIdOf } from '@/mock/sessions'
 import { segmentOf, segmentsOf } from '@/mock/studyAnalysis'
 import { FIT_LABEL } from '@/config/delivery'
-import { basisOf, codeThemes, ensureCodebook, getCodebook, liveExcerpts, peopleOf, themeCodes } from '@/state/codebook'
+import { askedOf, basisOf, codeThemes, ensureCodebook, getCodebook, liveExcerpts, peopleOf, themeCodes } from '@/state/codebook'
 import { conceptInputOf, conceptRows, warmest } from '@/state/concepts'
 import { themeSignals } from '@/state/signals'
 import { measuredReason } from '@/state/speech'
@@ -87,7 +87,7 @@ export function chatDataFor(studyId: string): ChatData | undefined {
     people,
     excluded,
     segments: [seg.first, seg.second].map((g) => ({ key: g.key, label: g.label, noun: g.noun, one: g.one, n: people.filter((p) => p.segment === g.key).length })),
-    codes: acceptedCodes.map((c) => ({ id: c.id, name: c.name, definition: c.definition, questionId: c.questionId, themeIds: themes.filter((t) => themeCodes(doc, t).some((x) => x.id === c.id)).map((t) => t.id), people: peopleOf(c, basis).size })),
+    codes: acceptedCodes.map((c) => ({ id: c.id, name: c.name, definition: c.definition, questionId: c.questionId, themeIds: themes.filter((t) => themeCodes(doc, t).some((x) => x.id === c.id)).map((t) => t.id), people: peopleOf(c, basis).size, asked: [...askedOf(c, basis)].sort() })),
     themes: themes.map((t) => { const ts = sig.find((x) => x.id === t.id); return { id: t.id, name: t.name, codeIds: themeCodes(doc, t).map((c) => c.id), verdict: ts?.now?.snap.verdict ?? '', sentence: doc.insights?.[t.id]?.text ?? ts?.now?.text ?? '', side: /negative/.test(ts?.now?.snap.text ?? '') ? ('against' as const) : ('for' as const), n: ts?.now?.snap.n ?? 0, of: ts?.now?.snap.of ?? 0 } }),
     unthemedCodes: acceptedCodes.filter((c) => !themes.some((t) => themeCodes(doc, t).some((x) => x.id === c.id))).length,
     concepts: (cr?.rows ?? []).map((r) => ({ id: r.id, letter: conceptStudyOf(studyId)?.concepts.find((c) => c.id === r.id)?.letter ?? '', name: r.name, said: r.said, did: r.did, showed: { n: r.showed.n, of: r.showed.of }, match: r.match })),

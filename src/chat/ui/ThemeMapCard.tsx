@@ -41,14 +41,14 @@ export function ThemeMapCard({ map, studyId, expanded, onPin }: { map: ThemeMapD
               <button key={b.id} type="button" onClick={() => setOpen(open === b.id ? null : b.id)} aria-pressed={open === b.id} title={b.name} data-testid="map-bubble" data-theme={b.id} data-n={b.k.n} className={cn('flex w-28 flex-col items-center gap-1 rounded-sm p-1 text-center focus-visible:outline-2 focus-visible:outline-iris-600', dim && 'opacity-35')}>
                 <span className="flex items-center justify-center rounded-full border text-lg font-semibold" style={{ width: size(b.k.n), height: size(b.k.n), background: VERDICT_COLOUR[k].fill, color: VERDICT_COLOUR[k].fg, borderColor: VERDICT_COLOUR[k].accent }} aria-hidden="true">{size(b.k.n) >= 36 ? ICON[k] : ''}</span>
                 <span className="line-clamp-2 text-xs leading-snug text-ink">{b.name}</span>
-                <span className="text-xs tabular-nums text-graphite">{b.k.n} of {b.k.of} people</span>
+                <span className="text-xs text-graphite">{b.k.n} of {b.k.of} people</span>
                 <span className="sr-only">{VERDICT_LABEL[k]}</span>
               </button>
             ) })}
           </div>
         ) : (
           <ul className="divide-y divide-mist rounded-sm border border-mist" data-testid="map-list">
-            {bubbles.map((b) => <li key={b.id}><button type="button" onClick={() => setOpen(open === b.id ? null : b.id)} className="flex min-h-9 w-full items-center gap-2 px-3 py-2 text-left text-sm"><span aria-hidden>{ICON[keyOf(b.verdict)]}</span><span className="flex-1 text-ink">{b.name}</span><span className="tabular-nums text-graphite">{b.k.n} of {b.k.of} people</span></button></li>)}
+            {bubbles.map((b) => <li key={b.id}><button type="button" onClick={() => setOpen(open === b.id ? null : b.id)} className="flex min-h-9 w-full items-center gap-2 px-3 py-2 text-left text-sm"><span aria-hidden>{ICON[keyOf(b.verdict)]}</span><span className="flex-1 text-ink">{b.name}</span><span className="text-graphite">{b.k.n} of {b.k.of} people</span></button></li>)}
           </ul>
         )}
         {detail && (

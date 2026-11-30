@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/Button'
 import { cn } from '@/components/cn'
-import { ArrowUpIcon } from '@/components/icons'
+import { ArrowUpIcon, SparkIcon } from '@/components/icons'
 import { Tooltip } from '@/components/Tooltip'
 import { useToast } from '@/components/Toast'
 import { usePopover } from '@/apps/researcher/analysis/themes/Bits'
@@ -17,7 +17,7 @@ const present = () => typeof window !== 'undefined' && new URLSearchParams(windo
 const TEXTISH = new Set(['lead', 'refusal', 'noResult', 'clarify'])
 
 function Dots() { return <span className="inline-flex items-center gap-1 py-2" aria-label="Typing" data-testid="chat-typing">{[0, 1, 2].map((i) => <span key={i} className="size-1.5 animate-pulse rounded-full bg-graphite" style={{ animationDelay: `${i * 150}ms` }} />)}</span> }
-const Avatar = () => <span aria-hidden className="mt-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-iris-100 text-xs font-semibold text-iris-800">A</span>
+const Avatar = () => <span aria-hidden data-testid="chat-avatar" className="mt-0.5 ml-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-iris-100 text-iris-700"><SparkIcon size={14} /></span>
 
 function SourceLinks({ links, studyId, onFollow }: { links: SourceLink[]; studyId: string; onFollow: (l: SourceLink) => void }) {
   const p = usePopover()

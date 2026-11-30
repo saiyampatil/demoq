@@ -44,6 +44,10 @@ export type Block =
   | { type: 'lead'; text: string }
   | { type: 'quotes'; items: QuoteItem[]; /** More PEOPLE with a quote, never a raw quote count. */ more: number; all: QuoteItem[]; codes: { id: string; name: string }[] }
   | { type: 'counts'; rows: CountRow[] }
+  /** "Show who: Parents · Adults without children", each opening its list. */
+  | { type: 'whoLine'; rows: CountRow[] }
+  /** Reason groups were made by the assistant from the quotes and are not in the codebook. */
+  | { type: 'reasonTag' }
   | { type: 'who'; rows: CountRow[] }
   | { type: 'test'; line: string; p: number; directional: boolean }
   | { type: 'chart'; title: string; bars: (CountRow & { quotes?: QuoteItem[] })[] }
@@ -57,14 +61,16 @@ export type Block =
   | { type: 'noResult'; text: string; nearby: string[] }
   | { type: 'followUps'; items: string[] }
 
-export type Intent = 'quotes' | 'count' | 'compare' | 'concepts' | 'delivery' | 'chart' | 'themeMap' | 'refusal' | 'none'
+export type Intent = 'reason' | 'quotes' | 'count' | 'compare' | 'concepts' | 'delivery' | 'chart' | 'themeMap' | 'refusal' | 'none'
 
 export type Filters = { segment?: string; video?: boolean }
 export type Entities = { concept?: string; segment?: string; codes: string[]; theme?: string; predicate?: 'said' | 'did' | 'warmest' | 'code' }
 
 /** What a follow-up needs from the turn before it. */
+export type ReasonState = { codeId: string; behaviour: string; n: number; groups: { label: string; ids: string[] }[] }
+export type TestState = { p: number; a: string; b: string; ns: [number, number, number, number]; measure: string }
 export type ThreadState = {
-  last?: { intent: Intent; question: string; entities: Entities; filters: Filters; counts?: CountRow[]; countsTitle?: string }
+  last?: { intent: Intent; question: string; entities: Entities; filters: Filters; counts?: CountRow[]; countsTitle?: string; reason?: ReasonState; test?: TestState }
 }
 
 export type AnswerResult = { blocks: Block[]; thread: ThreadState; /** Numbers for the "thinking" steps in the UI. */ steps: { sessions: number; found: number } }
@@ -89,7 +95,7 @@ export type ChatData = {
   /** Sessions Review excluded. They are never searched, counted or quoted. */
   excluded: string[]
   segments: { key: string; label: string; noun: string; one: string; n: number }[]
-  codes: { id: string; name: string; definition: string; questionId: string; themeIds: string[]; people: number }[]
+  codes: { id: string; name: string; definition: string; questionId: string; themeIds: string[]; people: number; /** People who were asked the question behind it. */ asked: string[] }[]
   themes: { id: string; name: string; codeIds: string[]; verdict: string; sentence: string; side: 'for' | 'against'; n: number; of: number }[]
   /** Accepted codes under no theme. */
   unthemedCodes: number

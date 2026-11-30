@@ -6,6 +6,7 @@ const vite = await createServer({ root: process.cwd(), server: { middlewareMode:
 const m = (p) => vite.ssrLoadModule(p)
 const kit = await m('/src/mock/codebookKit.ts'), pack = await m('/src/chat/engine/chatPack.ts'), cb = await m('/src/state/codebook.ts'), sess = await m('/src/mock/sessions.ts')
 const eng = await m('/src/chat/engine/answer.ts'), dat = await m('/src/chat/engine/data.ts'), fis = await m('/src/chat/engine/fisher.ts'), tm = await m('/src/chat/engine/themeMap.ts'), txt = await m('/src/chat/engine/text.ts'), store = await m('/src/chat/ui/store.ts')
+const rp = pack.REASONS['ice-cream-flavours']
 const failures = []; let n = 0
 const ok = (label, cond, detail) => { n++; if (!cond) failures.push(detail === undefined ? label : `${label} (${typeof detail === 'string' ? detail : JSON.stringify(detail).slice(0, 220)})`) }
 const S = 'ice-cream-flavours'
@@ -40,26 +41,46 @@ const demo = [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10]
 const idx = new Map(d.quotes.map((q) => [q.id, q]))
 const parents = (c) => d.people.filter((p) => p.segment === 'Parent' && c(p)).length, adults = (c) => d.people.filter((p) => p.segment === 'Adult' && c(p)).length
 
-// (1) a quote answer
+// (1) a reason answer
 {
-  const lead = leadOf(r1), q = r1.blocks.find((b) => b.type === 'quotes'), code = d.codes.find((c) => c.id === 'ic-stick-usual')
-  ok('(1) the lead states the count and what people said before any quote: 6 of 20 people, coded as the matched code', lead.startsWith(`${code.people} of 20 people said something coded as “Goes back to the usual flavour”.`) && !/match your question best/.test(JSON.stringify(r1.blocks)), lead)
-  ok('(1) the lead is 2 to 4 sentences and at most 70 words, and its split by group equals the table', sentences(lead).length >= 2 && sentences(lead).length <= 4 && words(lead) <= 70 && lead.includes(`${parents((p) => p.codes.includes('ic-stick-usual'))} were parents and ${adults((p) => p.codes.includes('ic-stick-usual'))} were adults without children`), lead)
-  ok('(1) at most 2 quotes inline, one per person, and “More quotes” counts additional PEOPLE', q.items.length === 2 && new Set(q.all.map((x) => x.participantId)).size === q.all.length && q.more === q.all.length - 2 && q.more === new Set(q.all.map((x) => x.participantId)).size - 2, [q.items.length, q.more, q.all.length])
-  ok('(1) the matched code’s supporting quotes come first', q.items.every((x) => x.codeIds.includes('ic-stick-usual')))
+  const lead = leadOf(r1), q = r1.blocks.find((b) => b.type === 'quotes')
+  const code = d.codes.find((c) => c.id === 'ic-stick-usual')
+  const groups = rp['ic-stick-usual'].map((g) => g.quoteIds.length).sort((a, b) => b - a)
+  ok('(1) a why question gets a reason answer in plain words: the behaviour, how many reasons, and exact counts by group, largest first', lead === '6 of the 20 people go back to their usual flavour after trying something new, and they gave two reasons. 4 of the 6 said a new flavour is just an occasional try and they drift back to the usual. 2 of the 6, all of them parents, said the kids know the usual flavour and notice when it changes.', lead)
+  ok('(1) no code labels in quotes, no “coded as”, no “match”, no vague quantifiers in the lead', !/coded as|match|[“”]/.test(lead) && !/\b(some|many|few|several|often|mostly)\b/i.test(lead))
+  ok('(1) the lead is 2 to 4 sentences and at most 70 words', sentences(lead).length >= 2 && sentences(lead).length <= 4 && words(lead) <= 70, lead)
+  ok('(1) the groups sum to the people in the code (6), and each person is in one group', groups.reduce((a, b) => a + b, 0) === code.people && new Set(rp['ic-stick-usual'].flatMap((g) => g.quoteIds)).size === code.people)
+  ok('(1) one quote per reason group inline (2), from that group, and “More quotes (m)” is people: n minus the quotes shown', q.items.length === 2 && q.items.every((x, i) => rp['ic-stick-usual'].find((g) => g.quoteIds.includes(x.id))) && q.more === code.people - 2 && q.all.length === code.people && new Set(q.all.map((x) => x.participantId)).size === q.all.length, [q.more, q.all.length])
+  ok('(1) every quote in the answer is one of the code’s own supporting quotes', q.all.every((x) => x.codeIds.includes('ic-stick-usual')))
+  ok('(1) the tag “Grouped by me from the quotes · not in your codebook yet” follows, and the chips are the three the spec names', r1.blocks.some((b) => b.type === 'reasonTag') && r1.blocks.find((b) => b.type === 'followUps').items.join() === 'Only parents,Count the people who said a new flavour is just an occasional try and they drift back to the usual,Show as a chart')
 }
-// (2) counts
+// the pack itself: for every labelled code, the groups are exactly the code’s supporting people, in at most 3 groups, none of one person unless alone
+for (const [codeId, gs] of Object.entries(rp)) {
+  const people = new Set(d.quotes.filter((x) => x.codeIds.includes(codeId)).map((x) => x.participantId)), ids = gs.flatMap((g) => g.quoteIds), idsPeople = ids.map((id) => idx0(id)?.participantId)
+  ok(`reason pack ${codeId}: groups cover exactly the code’s ${people.size} people, once each, in at most 3 groups; no one-person group unless it is the only one`, ids.length === people.size && new Set(idsPeople).size === people.size && idsPeople.every((pid) => people.has(pid)) && gs.length <= 3 && (gs.length === 1 || gs.every((g) => g.quoteIds.length >= 2)), [codeId, ids.length, people.size])
+}
+function idx0(id) { return d.quotes.find((x) => x.id === id) }
+// (2) a number answer
 {
-  const lead = leadOf(r2), c = r2.blocks.find((b) => b.type === 'counts'), t = r2.blocks.find((b) => b.type === 'test')
-  ok('(2) 5 of 8 parents against 2 of 12 adults without children, from the table', c.rows[0].n === parents((p) => p.said === 'm-concept-c') && c.rows[0].of === 8 && c.rows[1].n === adults((p) => p.said === 'm-concept-c') && c.rows[1].of === 12 && c.rows.map((r) => r.label).join() === 'Parents,Adults without children' && pairs(lead).join() === '5 of 8,2 of 12', lead)
-  ok('(2) the lead carries the test in words', lead.endsWith('The gap could be chance at this size.'))
-  ok('(2) Fisher’s two-sided p is the exact hypergeometric value (4832 of 77520, which is 7852 of 125970)', Math.abs(t.p - 4832 / 77520) < 1e-12 && Math.abs(t.p - 7852 / 125970) < 1e-12 && Math.abs(fis.fisherExact(5, 3, 2, 10) - 4832 / 77520) < 1e-12 && t.line === "Fisher's exact test, p = 0.06", t)
-  ok('(2) Directional appears once, as a flag on the test line, never in a sentence or on the counts', t.directional && !r2.blocks.some((b) => b.type === 'counts' && b.directional) && !JSON.stringify(prose(r2)).includes('Directional'))
+  const lead = leadOf(r2), w = r2.blocks.find((b) => b.type === 'whoLine'), t = r2.blocks.find((b) => b.type === 'test')
+  ok('(2) the lead answers the asked group first, then the comparison, then one caution: “Most of the 8 parents …”, “Among adults without children it was 2 of 12, a smaller share”', lead === 'Most of the 8 parents picked Cookie Dough Crunch as their first pick. Among adults without children it was 2 of 12, a smaller share. With groups this small, the gap could be chance. This is directional.', lead)
+  ok('(2) the answer names its measure (as their first pick)', /as their first pick/.test(lead))
+  ok('(2) the repeated count rows are gone: one quiet “Show who” line with both groups, counts equal the table', !r2.blocks.some((b) => b.type === 'counts') && w.rows.map((r) => `${r.label}:${r.n}/${r.of}`).join() === `Parents:${parents((p) => p.said === 'm-concept-c')}/8,Adults without children:${adults((p) => p.said === 'm-concept-c')}/12`)
+  ok('(2) Fisher’s two-sided p is the exact hypergeometric value (4832 of 77520, which is 7852 of 125970)', Math.abs(t.p - 4832 / 77520) < 1e-12 && Math.abs(t.p - 7852 / 125970) < 1e-12 && Math.abs(fis.fisherExact(5, 3, 2, 10) - 4832 / 77520) < 1e-12, t.p)
+  ok('(2) the test detail sits behind the ⓘ and names both groups and the measure; Directional is a flag, once', t.line === "Fisher's exact test comparing Parents and Adults without children on who picked Cookie Dough Crunch as their first pick: p = 0.06" && t.directional && !prose(r2).some((x) => /Directional/.test(x)), t.line)
+  ok('(2) the chips are Show who, As a chart and Is that gap real?', r2.blocks.find((b) => b.type === 'followUps').items.join() === 'Show who,As a chart,Is that gap real?')
+  ok('(2) “Is that gap real?” explains the test in plain words with the real p', (() => { const g = leadOf(ask('Is that gap real?', r2.thread)); return /Fisher's exact test asks how often a gap this big would appear by chance/.test(g) && /p = 0\.06, about 6 times in 100/.test(g) && /cannot be ruled out/.test(g) && words(g) <= 70 })())
+  ok('(2) a different measure is named when asked: “to take home” for the choice, “among people on video” for the warm reaction', /to take home/.test(leadOf(ask('How many people chose Mango Lassi to take home?'))) && /among people on video/.test(leadOf(ask('How many on video had their warmest first reaction at mango?'))))
+  ok('(2) if N is not 20 the answer says why', /asked of 19 of the 20 people; 1 wasn’t asked/.test(leadOf(ask('How many people expect to pay five to six dollars?'))) && /15 of 20 people who were on video/.test(leadOf(ask('How many on video had their warmest first reaction at mango?'))))
+  ok('(2) the other measure is offered as a chip when only one was asked', ask('How many people picked Mango Lassi first?').blocks.find((b) => b.type === 'followUps').items.some((c) => /chose Mango Lassi to take home/.test(c)))
 }
+// the proportion rule, by counts
+ok('the proportion rule: 5 of 8 is Most, 6 of 12 is Half, 3 of 12 is Fewer than half, 8 of 8 is All, 0 of 12 is None, 7 of 14 is Half, 8 of 14 is Most', eng.prop(5, 8) === 'Most' && eng.prop(6, 12) === 'Half' && eng.prop(3, 12) === 'Fewer than half' && eng.prop(8, 8) === 'All' && eng.prop(0, 12) === 'None' && eng.prop(7, 14) === 'Half' && eng.prop(8, 14) === 'Most')
+ok('every “Most …” in a lead is true by that rule, and “Half” and “Fewer than half” are too (read from the Show who rows)', [ask('How many parents picked Cookie Dough Crunch first?'), ask('How many parents picked Salted Caramel Swirl first?'), ask('How many adults picked Mango Lassi first?')].every((r) => { const l = leadOf(r), rows = r.blocks.find((b) => b.type === 'whoLine').rows, m = l.match(/^(Most|Half|Fewer than half|All|None) of the (\d+)/); return m && m[1] === eng.prop(rows[0].n, rows[0].of) && Number(m[2]) === rows[0].of }))
 // (3) chart
 {
-  const c = r3.blocks.find((b) => b.type === 'chart'), q = r2.blocks.find((b) => b.type === 'counts')
-  ok('(3) the chart answer is a one-line reply and the chart only: no counts, no test above it', r3.blocks.filter((b) => ['lead', 'chart'].includes(b.type)).length === 2 && !r3.blocks.some((b) => b.type === 'counts' || b.type === 'test') && words(leadOf(r3)) <= 12)
+  const c = r3.blocks.find((b) => b.type === 'chart'), q = r2.blocks.find((b) => b.type === 'whoLine')
+  ok('(3) the chart answer is a one-line reply and the chart only: no counts, no test above it', r3.blocks.filter((b) => ['lead', 'chart'].includes(b.type)).length === 2 && !r3.blocks.some((b) => b.type === 'counts' || b.type === 'whoLine' || b.type === 'test') && words(leadOf(r3)) <= 12)
   ok('(3) sentence-case title, bars carry the same people as the counts, each with its group’s quotes', c.title === 'Picked Cookie Dough Crunch first' && JSON.stringify(c.bars.map((b) => [b.label, b.n, b.of])) === JSON.stringify(q.rows.map((b) => [b.label, b.n, b.of])) && c.bars.every((b) => b.quotes.length === b.n), c.bars.map((b) => b.quotes?.length))
 }
 // (4) concepts
@@ -85,7 +106,7 @@ const parents = (c) => d.people.filter((p) => p.segment === 'Parent' && c(p)).le
   ok('(6) “Show the quotes” after it gives quotes', quotesOf(ask('Show the quotes', r6.thread)).length >= 2)
 }
 // (7) to (10)
-ok('(7) “Only parents” re-runs the quote finder on the same intent', r7.thread.last.intent === 'quotes' && quotesOf(r7).length > 0 && quotesOf(r7).every((q) => q.segment === 'Parent') && /of 8 parents/.test(leadOf(r7)), leadOf(r7))
+ok('(7) “Only parents” re-runs the reason answer on the same intent, for parents only: 3 of the 8 parents, and the groups sum to 3', r7.thread.last.intent === 'reason' && quotesOf(r7).length > 0 && quotesOf(r7).every((q) => q.segment === 'Parent') && /^3 of the 8 parents go back to their usual flavour/.test(leadOf(r7)), leadOf(r7))
 ok('(8) packaging: a plain no-result with nearby topics', r8.blocks.some((b) => b.type === 'noResult') && !r8.blocks.some((b) => b.type === 'quotes' || b.type === 'lead'))
 ok('(9) colour: an uncoded mock moment, marked not coded yet, with a lead that says no accepted code covers it', quotesOf(r9)[0].uncoded && quotesOf(r9)[0].mock && r9.blocks.some((b) => b.type === 'notCodedYet') && /no accepted code covers/.test(leadOf(r9)))
 {
@@ -106,18 +127,33 @@ ok('every count row equals the person table: n is the length of who, who are rea
 const SWEEP = ['Why do people go back to their usual flavour?', 'How many parents picked Cookie Dough Crunch first?', 'As a chart', 'Said, did and showed for each flavour', 'How did people sound on the safe choice?', 'Should we launch Mango Lassi?', 'Only parents', 'What did people think of the packaging?', 'Did anyone mention the colour?', 'Why do people care about price?', 'How many people said the kids pick the flavour?', 'Compare parents and adults without children on mango', 'What did parents say about the price?', 'How many adults picked Salted Caramel Swirl first?', 'Show me quotes about too much sugar', 'Which flavour is best?', 'Will it sell?', 'Predict sales next year', 'How does this compare to the ice cream industry?', 'hello', 'asdf qwerty', 'What is the weather?', 'Why did people like mango?', 'How many people were on video?', 'Quotes from parents about cookie dough', 'How many people chose Mango Lassi to take home?', 'How many on video had their warmest first reaction at mango?', 'Only on video', 'Chart how many parents and adults picked Cookie Dough Crunch first', 'Show the theme map', 'kids']
 let th = {}; const sweep = []
 for (const q of SWEEP) { const r = ask(q, th); th = r.thread; sweep.push([q, r]) }
-const BAD = /%|\bfelt\b|emotion score|micro-expression|\bsignals\b|you should|\bmost\b|\b(many|some|few|several|often|mostly)\b/i
-ok('no percent sign, banned word, advice or vague quantifier in any answer text across 30 questions (respondent quotes are verified verbatim instead)', sweep.every(([, r]) => prose(r).every((s) => !BAD.test(s))), sweep.flatMap(([q, r]) => prose(r).filter((s) => BAD.test(s)).map((s) => `${q}: ${s}`)))
+const BAD = /%|\bfelt\b|emotion score|micro-expression|\bsignals\b|you should|\b(many|some|few|several|often|mostly)\b/i
+const MOSTS = (s) => [...s.matchAll(/\bmost\b/gi)].filter((m) => !/^Most of the \d+ /.test(s.slice(m.index))).length === 0
+ok('no percent sign, banned word, advice or vague quantifier in any answer text across 30 questions; “Most” appears only as the proportion rule’s “Most of the N …” (checked above); respondent quotes are verified verbatim instead', sweep.every(([, r]) => prose(r).every((s) => !BAD.test(s) && MOSTS(s))), sweep.flatMap(([q, r]) => prose(r).filter((s) => BAD.test(s) || !MOSTS(s)).map((s) => `${q}: ${s}`)))
 ok('every lead is at most 70 words', sweep.every(([, r]) => words(leadOf(r) || 'x') <= 70), sweep.filter(([, r]) => words(leadOf(r) || 'x') > 70).map(([q]) => q))
 ok('Directional appears at most once per answer, only as a flag, never in a sentence', sweep.every(([, r]) => r.blocks.filter((b) => b.directional).length <= 1 && !prose(r).some((s) => /Directional/.test(s))))
 ok('excluded sessions P-4121 and P-4122 never appear in any answer', !JSON.stringify(sweep.map(([, r]) => r.blocks)).match(/P-412[12]/))
-ok('every answer carries evidence (quotes, counts, a chart, concepts, a map) or is an explicit refusal, clarifying question or no-result', sweep.every(([, r]) => r.blocks.some((b) => ['quotes', 'counts', 'chart', 'concepts', 'themeMap', 'refusal', 'noResult', 'clarify'].includes(b.type))))
+ok('every answer carries evidence (quotes, counts or the Show who line, a chart, concepts, a map) or is an explicit refusal, clarifying question or no-result', sweep.every(([, r]) => r.blocks.some((b) => ['quotes', 'counts', 'whoLine', 'chart', 'concepts', 'themeMap', 'refusal', 'noResult', 'clarify'].includes(b.type))))
 ok('recommendation questions are refused; outside-the-study questions are refused with no evidence', ['Which flavour is best?', 'Will it sell?', 'Predict sales next year', 'Should we launch Mango Lassi?'].every((q) => ask(q).blocks.some((b) => b.type === 'refusal')) && (() => { const r = ask('How does this compare to the ice cream industry?'); return r.blocks.some((b) => b.type === 'refusal') && !r.blocks.some((b) => ['quotes', 'counts'].includes(b.type)) })())
 ok('vague or off-topic questions return no result, never general knowledge', ['hello', 'asdf qwerty', 'What is the weather?', 'What did people think of the packaging?'].every((q) => ask(q).blocks.some((b) => b.type === 'noResult')))
 ok('a chart with nothing to chart says so', ask('As a chart').blocks.some((b) => b.type === 'noResult'))
-ok('every sentence with a number in a lead says “n of N” or states a split', sweep.every(([, r]) => { const l = leadOf(r); return !/\d/.test(l) || /\d+ of \d+|\d+ (was|were) /.test(l) }))
+ok('every lead with a number says “n of N”, “n of the N”, a split, or a proportion word with its N (Most of the 8 parents)', sweep.every(([, r]) => { const l = leadOf(r); return !/\d/.test(l) || /\d+ of (the )?\d+|\d+ (was|were) |(Most|Half|Fewer than half|All|None) of the \d+/.test(l) }))
 ok('the scope line is correct plural: “1 accepted code”, “2 accepted codes”, “20 accepted sessions”', (() => { const a = ask('Why do people go back to their usual flavour?').blocks.find((b) => b.type === 'scope').text, b = ask('How many parents picked Cookie Dough Crunch first?').blocks.find((x) => x.type === 'scope').text; return a === 'Searched 20 accepted sessions · matched 1 accepted code' && b === 'Searched 20 accepted sessions · matched 2 accepted codes' })())
 ok('the engine is deterministic', JSON.stringify(ask('How many parents picked Cookie Dough Crunch first?')) === JSON.stringify(ask('How many parents picked Cookie Dough Crunch first?')))
+
+// ═══ reason fallback, fuzzy verbs, reasons chart ═══
+{
+  const fb = ask('Why do people care about price?')
+  ok('a why question with no reason groups says so and shows what people said, never an invented reason', leadOf(fb) === 'People didn’t give a reason I can point to. Here is what they said about it.' && quotesOf(fb).length > 0 && !fb.blocks.some((b) => b.type === 'reasonTag'))
+  ok('every reason answer: group sizes sum to n, “More quotes” counts people', ['Why do people think caramel is the safe choice?', 'Why are people worried about sweetness?', 'Why do people like to try something new?', 'Why wouldn’t the kids eat it?'].every((q) => { const r = ask(q), b = r.blocks.find((x) => x.type === 'quotes'), l = leadOf(r); const nums = [...l.matchAll(/(\d+|Both|All \d+) of the (\d+)|(Both|All (\d+)) said/g)]; return b && r.blocks.some((x) => x.type === 'reasonTag') && b.more === b.all.length - b.items.length && new Set(b.all.map((x) => x.participantId)).size === b.all.length }))
+  const sw = ask('Why do people think caramel is the safe choice?')
+  ok('reason leads are exact: counts by group sum to n', /^6 of the 20 people see Salted Caramel Swirl as the safe choice, and they gave two reasons\. 3 of the 6 said caramel is the safe choice they would never regret\. 3 of the 6, all of them adults without children, said they like the sound of something new but would end up buying caramel\.$/.test(leadOf(sw)), leadOf(sw))
+  ok('a group that is every person says “Both” or “All n”, not “2 of the 2”', /Both said their kids would refuse the mango one/.test(leadOf(ask('Why wouldn’t the kids eat it?'))))
+  ok('“Show as a chart” after a reason answer charts the reason groups, each of n', (() => { const r = ask('Show as a chart', r1.thread), c = r.blocks.find((b) => b.type === 'chart'); return c && c.bars.map((x) => `${x.n}/${x.of}`).join() === '4/6,2/6' && /^Why they go back to their usual flavour/.test(c.title) })())
+  ok('“Count the people who said …” answers one reason group from the thread', (() => { const l = leadOf(ask('Count the people who said the kids know the usual flavour and notice when it changes', r1.thread)); return /^2 of the 6 people who go back to their usual flavour after trying something new said the kids know the usual flavour/.test(l) })())
+  ok('fuzzy verbs (liked, loved, hated, preferred, wanted) return one clarifying question with chips, not a guess', ['Who liked mango?', 'Who loved Cookie Dough Crunch?', 'Who preferred caramel?'].every((q) => { const c = ask(q).blocks.find((b) => b.type === 'clarify'); return c && c.chips.length >= 2 && c.chips.length <= 3 }))
+  ok('other studies keep their current wording: Pet Food has no reason answers', !ask('Why do people say price went up?', {}, 'pet-food-churn').blocks.some((b) => b.type === 'reasonTag'))
+}
 
 // ═══ clarifying, follow-ups, other study ═══
 {
@@ -130,8 +166,8 @@ ok('the engine is deterministic', JSON.stringify(ask('How many parents picked Co
   const starters = new Set(eng.suggestionsFor(S).flatMap((g) => g.items))
   const follows = (r) => r.blocks.find((b) => b.type === 'followUps')?.items ?? []
   ok('contextual follow-ups (2 or 3) exist for every intent and are never the starter chips', [r1, r2, r3, r4, r5, r6, r10, ask('Show who', r2.thread)].every((r) => follows(r).length >= 2 && follows(r).length <= 3 && follows(r).every((f) => !starters.has(f))), [r1, r2, r3, r4, r5, r6, r10].map(follows))
-  ok('quote answers offer “Only parents” and “Show as a chart”; counts offer “Show who” and “As a chart”; charts offer “Show the quotes” and “Compare segments”', follows(r1).includes('Only parents') && follows(r1).includes('Show as a chart') && follows(r2).join() === 'Show who,As a chart' && follows(r3).join() === 'Show the quotes,Compare segments')
-  ok('“Show as a chart” after a quote answer charts that code’s people by group', (() => { const r = ask('Show as a chart', r1.thread); const c = r.blocks.find((b) => b.type === 'chart'); return c && c.bars.map((b) => `${b.n} of ${b.of}`).join() === `${parents((p) => p.codes.includes('ic-stick-usual'))} of 8,${adults((p) => p.codes.includes('ic-stick-usual'))} of 12` })())
+  ok('reason answers offer “Only parents” and “Show as a chart”; counts offer “Show who” and “As a chart”; charts offer “Show the quotes” and “Compare segments”', follows(r1).includes('Only parents') && follows(r1).includes('Show as a chart') && follows(r2).join() === 'Show who,As a chart,Is that gap real?' && follows(r3).join() === 'Show the quotes,Compare segments')
+  ok('“Show as a chart” after a quote answer charts that code’s people by group', (() => { const qa = ask('What did people say about buying a tub every week?'); const r = ask('Show as a chart', qa.thread); const c = r.blocks.find((b) => b.type === 'chart'); return c && c.bars.map((b) => `${b.n} of ${b.of}`).join() === `${parents((p) => p.codes.includes('ic-weekly-tub'))} of 8,${adults((p) => p.codes.includes('ic-weekly-tub'))} of 12` })())
   ok('“Show who” lists the people behind the last counts', (() => { const r = ask('Show who', r2.thread); return r.blocks.some((b) => b.type === 'who' && b.rows.every((x) => x.who.length === x.n)) })())
   const sug = eng.suggestionsFor(pet), r = ask(sug[0].items[0], {}, pet)
   ok('Pet Food: up to 3 suggestions per group, and a suggested question gets an evidence answer', sug.every((g) => g.items.length >= 1 && g.items.length <= 3) && r.blocks.some((b) => ['quotes', 'counts', 'noResult'].includes(b.type)))
