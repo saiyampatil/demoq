@@ -40,7 +40,7 @@ export function ChatMount({ studyId }: { studyId: string }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (e.key === 'Escape' && ui.open) return setUi({ open: false })
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/input|textarea|select/i.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); closeSourcesDrawer(); setUi({ open: true }) }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/input|textarea|select/i.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); closeSourcesDrawer(); setUi({ open: true, collapsed: false }) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -49,10 +49,13 @@ export function ChatMount({ studyId }: { studyId: string }) {
   useEffect(() => (on ? watchSourcesDrawer(() => setUi({ open: false })) : undefined), [on])
   if (!on) return null
 
-  const open = () => { closeSourcesDrawer(); setUi({ open: true }) }
+  const open = () => { closeSourcesDrawer(); setUi({ open: true, collapsed: false }) }
   return (
     <>
-      {!ui.open && (
+      {ui.collapsed && !ui.open && (
+        <button type="button" onClick={() => setUi({ collapsed: false, open: true })} data-testid="chat-back" style={{ bottom: clearance + 24 }} className="fixed right-6 z-30 min-h-11 rounded-full bg-ink px-4 text-sm font-medium text-white shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris-600">Back to answer</button>
+      )}
+      {!ui.open && !ui.collapsed && (
         <button
           type="button"
           onClick={open}

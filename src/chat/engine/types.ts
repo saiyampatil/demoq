@@ -8,7 +8,10 @@ export type QuoteItem = {
   id: string
   participantId: string
   segment: string
+  /** Plural, capitalised: "Parents". */
   segmentLabel: string
+  /** Singular, capitalised: "Parent". */
+  segmentOne: string
   atSec: number
   sessionId: string
   text: string
@@ -24,20 +27,37 @@ export type QuoteItem = {
 export type Who = { id: string; segment: string }
 export type CountRow = { label: string; n: number; of: number; who: Who[] }
 
+/** Where a fact can be seen. The first target that exists on screen is the one a link goes to. */
+export type Target =
+  | { kind: 'report'; blockId: string; lineId?: string }
+  | { kind: 'a2'; tab: 'themes' | 'concepts' | 'tensions' }
+  | { kind: 'codebook' }
+  | { kind: 'moment'; participantId: string; sessionId: string; atSec: number }
+export type SourceLink = { label: string; targets: Target[] }
+
+export type ConceptVis = { id: string; letter: string; name: string; match: string; measures: { key: 'said' | 'did' | 'showed'; label: string; n: number; of: number; basis?: string; who: Who[] }[] }
+export type ThemeBubble = { id: string; name: string; verdict: string; sentence: string; people: Record<string, { n: number; of: number }>; quotes: QuoteItem[] }
+export type ThemeMapData = { bubbles: ThemeBubble[]; segments: { key: string; label: string; n: number }[]; leftOff: number; unthemedCodes: number }
+
 export type Block =
-  | { type: 'text'; text: string }
-  | { type: 'quotes'; items: QuoteItem[]; total: number; all: QuoteItem[]; codes: { id: string; name: string }[] }
-  | { type: 'counts'; title?: string; rows: CountRow[]; directional?: boolean; note?: string }
-  | { type: 'test'; lines: string[]; p: number; directional: boolean }
-  | { type: 'chart'; title: string; bars: CountRow[] }
+  /** The reasoned lead of an answer: 2 to 4 sentences built from facts. */
+  | { type: 'lead'; text: string }
+  | { type: 'quotes'; items: QuoteItem[]; /** More PEOPLE with a quote, never a raw quote count. */ more: number; all: QuoteItem[]; codes: { id: string; name: string }[] }
+  | { type: 'counts'; rows: CountRow[] }
+  | { type: 'who'; rows: CountRow[] }
+  | { type: 'test'; line: string; p: number; directional: boolean }
+  | { type: 'chart'; title: string; bars: (CountRow & { quotes?: QuoteItem[] })[] }
+  | { type: 'concepts'; rows: ConceptVis[] }
+  | { type: 'themeMap'; map: ThemeMapData }
+  | { type: 'clarify'; text: string; chips: string[] }
   | { type: 'scope'; sessions: number; codes: number; text: string }
-  | { type: 'howAnswered'; lines: string[] }
+  | { type: 'sources'; links: SourceLink[] }
   | { type: 'notCodedYet'; text: string }
   | { type: 'refusal'; text: string }
   | { type: 'noResult'; text: string; nearby: string[] }
   | { type: 'followUps'; items: string[] }
 
-export type Intent = 'quotes' | 'count' | 'compare' | 'concepts' | 'delivery' | 'chart' | 'refusal' | 'none'
+export type Intent = 'quotes' | 'count' | 'compare' | 'concepts' | 'delivery' | 'chart' | 'themeMap' | 'refusal' | 'none'
 
 export type Filters = { segment?: string; video?: boolean }
 export type Entities = { concept?: string; segment?: string; codes: string[]; theme?: string; predicate?: 'said' | 'did' | 'warmest' | 'code' }
@@ -53,6 +73,7 @@ export type Person = {
   id: string
   segment: string
   segmentLabel: string
+  segmentOne: string
   video: boolean
   codes: string[]
   said?: string
@@ -67,9 +88,11 @@ export type ChatData = {
   people: Person[]
   /** Sessions Review excluded. They are never searched, counted or quoted. */
   excluded: string[]
-  segments: { key: string; label: string; noun: string; n: number }[]
+  segments: { key: string; label: string; noun: string; one: string; n: number }[]
   codes: { id: string; name: string; definition: string; questionId: string; themeIds: string[]; people: number }[]
-  themes: { id: string; name: string; codeIds: string[] }[]
-  concepts: { id: string; name: string; said?: { n: number; of: number }; did?: { n: number; of: number }; showed: { n: number; of: number }; match: string }[]
+  themes: { id: string; name: string; codeIds: string[]; verdict: string; sentence: string; side: 'for' | 'against'; n: number; of: number }[]
+  /** Accepted codes under no theme. */
+  unthemedCodes: number
+  concepts: { id: string; letter: string; name: string; said?: { n: number; of: number }; did?: { n: number; of: number }; showed: { n: number; of: number }; match: string }[]
   quotes: QuoteItem[]
 }

@@ -16,19 +16,23 @@ const SCRIPT = [
   ['7', 'Only parents (after 1)'],
   ['8', 'What did people think of the packaging?'],
   ['9', 'Did anyone mention the colour?'],
+  ['10', 'Show the theme map'],
 ]
-const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 const render = (b) => {
   switch (b.type) {
-    case 'text': return b.text
-    case 'quotes': return `${b.items.map((q) => `> “${q.text}”${q.uncoded ? ' *(not coded yet, mock)*' : ''}\n> ${q.participantId} · ${q.segmentLabel} · ${mmss(q.atSec)}${q.note ? ` · ${q.note}` : ''}`).join('\n\n')}\n\n(${b.total} matching moments; codes: ${b.codes.map((c) => c.name).join(', ') || 'none'})`
-    case 'counts': return `${b.rows.map((r) => `- ${r.label}: **${r.n} of ${r.of} people**${r.who.length ? ` (${r.who.map((w) => w.id).join(', ')})` : ''}`).join('\n')}`
-    case 'test': return b.lines.join('\n')
-    case 'chart': return `Chart: ${b.title}\n${b.bars.map((r) => `- ${r.label}: ${r.n} of ${r.of} people`).join('\n')}`
-    case 'scope': return `*${b.text}*`
-    case 'howAnswered': return `How I answered: ${b.lines.join(' ')}`
-    case 'notCodedYet': return `Not coded yet: ${b.text}`
+    case 'lead': return b.text
     case 'refusal': return `**Refusal.** ${b.text}`
+    case 'quotes': return `${b.items.map((q) => `> “${q.text}”${q.uncoded ? ' *(not coded yet, mock)*' : ''}\n> ${q.participantId} · ${q.segmentOne} · ${mmss(q.atSec)}${q.note ? ` · ${q.note}` : ''}`).join('\n\n')}${b.more ? `\n\nMore quotes (${b.more}): ${b.all.slice(b.items.length).map((q) => q.participantId).join(', ')}` : ''}`
+    case 'counts': case 'who': return b.rows.map((r) => `- ${r.label} · **${r.n} of ${r.of} people**${r.who.length ? ` (${r.who.map((w) => w.id).join(', ')})` : ''}`).join('\n')
+    case 'test': return `${b.line}${b.directional ? ' · Directional' : ''}`
+    case 'chart': return `Chart: ${b.title}\n${b.bars.map((r) => `- ${r.label}: ${r.n} of ${r.of} people${r.quotes?.length ? ` (View ${r.quotes.length} quotes)` : ''}`).join('\n')}`
+    case 'concepts': return b.rows.map((c) => `- ${c.letter} ${c.name} (${c.match}): ${c.measures.map((m) => `${m.label} ${m.n} of ${m.of} people${m.basis ? ` ${m.basis.replace(/^of \d+ /, '')}` : ''}`).join('; ')}`).join('\n')
+    case 'themeMap': return `Theme map:\n${b.map.bubbles.map((t) => `- ${t.name} (${t.verdict}): ${t.people.all.n} of ${t.people.all.of} people. “${t.sentence}”`).join('\n')}\nNot in a theme · ${b.map.unthemedCodes} codes`
+    case 'clarify': return `${b.text} Chips: ${b.chips.join(' | ')}`
+    case 'scope': return `ⓘ *${b.text}*`
+    case 'sources': return `Source links: ${b.links.map((l) => l.label).join(' · ')}`
+    case 'notCodedYet': return `Not coded yet: ${b.text}`
     case 'noResult': return `**No result.** ${b.text}${b.nearby.length ? ` Nearby topics: ${b.nearby.join('; ')}.` : ''}`
     case 'followUps': return `Follow-ups: ${b.items.join(' · ')}`
   }

@@ -3,8 +3,9 @@ import { useSyncExternalStore } from 'react'
 import { answer } from '../engine/answer'
 import type { AnswerResult, Block, ThreadState } from '../engine/types'
 
-export const CHAT_KEY = 'pulseai-qual:chat:v1'
-export type Msg = { id: string; role: 'user' | 'assistant'; text?: string; blocks?: Block[] }
+export const CHAT_KEY = 'pulseai-qual:chat:v2'
+export const FEEDBACK_KEY = 'pulseai-qual:chat:feedback:v1'
+export type Msg = { id: string; role: 'user' | 'assistant'; text?: string; blocks?: Block[]; /** The question this reply answers. */ question?: string }
 export type Pin = { id: string; kind: 'quote' | 'counts' | 'chart'; title: string; payload: Block; caption: string }
 export type StudyChat = { messages: Msg[]; thread: ThreadState; pins: Pin[] }
 type Persisted = Record<string, StudyChat>
@@ -23,32 +24,35 @@ export const useChat = (studyId: string): StudyChat => useSyncExternalStore(subs
 const EMPTY = blank()
 const update = (studyId: string, fn: (c: StudyChat) => StudyChat) => { saved = { ...saved, [studyId]: fn(chatOf(studyId)) }; persist(); emit() }
 
-export const newChat = (studyId: string) => update(studyId, (c) => ({ ...c, messages: [], thread: {} }))
+/** A new chat starts empty: no messages, no thread and no pins. */
+export const newChat = (studyId: string) => update(studyId, () => blank())
+export function logFeedback(studyId: string, entry: { kind: string; note: string; question: string }) {
+  try { const all = JSON.parse(localStorage.getItem(FEEDBACK_KEY) ?? '[]') as unknown[]; localStorage.setItem(FEEDBACK_KEY, JSON.stringify([...all, { ...entry, studyId, at: new Date().toISOString() }])) } catch { /* not saved */ }
+}
 export const addPin = (studyId: string, kind: Pin['kind'], title: string, payload: Block) => update(studyId, (c) => ({ ...c, pins: [...c.pins, { id: nid(), kind, title, payload, caption: '' }] }))
 export const removePin = (studyId: string, id: string) => update(studyId, (c) => ({ ...c, pins: c.pins.filter((p) => p.id !== id) }))
 export const captionPin = (studyId: string, id: string, caption: string) => update(studyId, (c) => ({ ...c, pins: c.pins.map((p) => (p.id === id ? { ...p, caption } : p)) }))
 
 // ─── what is on screen (not saved) ──────────────────────────────────────────
-type Ui = { open: boolean; expanded: boolean; pinsOpen: boolean; context?: string; draft: string; thinking?: { steps: string[]; shown: number } }
-let ui: Ui = { open: false, expanded: false, pinsOpen: false, draft: '' }
+type Ui = { open: boolean; expanded: boolean; pinsOpen: boolean; /** Collapsed to a "Back to answer" pill while a source is on screen. */ collapsed: boolean; context?: string; draft: string; typing: boolean; /** The reply being typed out word by word. */ animating?: string }
+let ui: Ui = { open: false, expanded: false, pinsOpen: false, collapsed: false, draft: '', typing: false }
 const uiListeners = new Set<() => void>()
 export const useChatUi = (): Ui => useSyncExternalStore((l) => { uiListeners.add(l); return () => uiListeners.delete(l) }, () => ui, () => ui)
 export const setUi = (p: Partial<Ui>) => { ui = { ...ui, ...p }; uiListeners.forEach((l) => l()) }
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-/** Send a question: the answer is computed at once, and shown after a few "thinking" steps (instantly under reduced motion). */
+/** Send a question: three dots, then the reply streams in. Under reduced motion the reply appears at once. */
 export function send(studyId: string, text: string) {
   const q = text.trim()
-  if (!q || ui.thinking) return
+  if (!q || ui.typing || ui.animating) return
   const c = chatOf(studyId)
   update(studyId, (x) => ({ ...x, messages: [...x.messages, { id: nid(), role: 'user', text: q }] }))
   setUi({ draft: '' })
   const res: AnswerResult = answer(q, c.thread, studyId)
-  const steps = [`Searching ${res.steps.sessions} accepted sessions…`, `Found ${res.steps.found} ${res.steps.found === 1 ? 'moment' : 'moments'}`, 'Checking each quote against the transcript']
-  const finish = () => { update(studyId, (x) => ({ ...x, thread: res.thread, messages: [...x.messages, { id: nid(), role: 'assistant', blocks: res.blocks }] })); setUi({ thinking: undefined }) }
+  const id = nid()
+  const finish = () => { update(studyId, (x) => ({ ...x, thread: res.thread, messages: [...x.messages, { id, role: 'assistant', blocks: res.blocks, question: q }] })); setUi({ typing: false, animating: reduced() ? undefined : id }) }
   if (reduced()) return finish()
-  setUi({ thinking: { steps, shown: 1 } })
-  steps.slice(1).forEach((_, i) => setTimeout(() => setUi({ thinking: { steps, shown: i + 2 } }), 400 * (i + 1)))
-  setTimeout(finish, 400 * steps.length)
+  setUi({ typing: true })
+  setTimeout(finish, 450)
 }

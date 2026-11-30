@@ -1,14 +1,21 @@
 // The mock answer engine: deterministic, pure, no network, no model. It stands in for real retrieval, so everything it says is built from the
-// person table (data.ts) and the quote index, and every number is computed there. A question that finds no evidence gets an honest
-// "nothing found", never an answer from general knowledge.
+// person table (data.ts) and the quote index, and every number is computed there. Each answer opens with a short reasoned lead whose
+// numbers are fact slots. A question that finds no evidence gets an honest "nothing found", never an answer from general knowledge.
 import { FIT_LABEL } from '@/config/delivery'
-import { fisherExact } from './fisher'
+import { numberWords } from '@/state/narration'
 import { chatDataFor } from './data'
+import { fisherExact } from './fisher'
+import { codeLinks, conceptLink, momentLinks, sourcesBlock, themeLink } from './sources'
 import { lowerFirst, raw, tokens } from './text'
-import type { AnswerResult, Block, ChatData, CountRow, Entities, Filters, Intent, Person, QuoteItem, ThreadState } from './types'
+import { themeMap } from './themeMap'
+import type { AnswerResult, Block, ChatData, ConceptVis, CountRow, Entities, Filters, Intent, Person, QuoteItem, SourceLink, ThreadState } from './types'
 
 const SPLIT = 'Split across codes'
 const FIT_ORDER = [FIT_LABEL.Matches, FIT_LABEL['Pulls against'], FIT_LABEL.Uncertain, SPLIT]
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many)
+const words = (n: number) => (n <= 20 ? numberWords(n) : String(n))
 
 type Index = { idf: (t: string) => number; codeTokens: Map<string, Set<string>>; themeTokens: Map<string, Set<string>> }
 const indexOf = (d: ChatData): Index => {
@@ -24,18 +31,18 @@ const indexOf = (d: ChatData): Index => {
 function segmentOfQuestion(d: ChatData, q: string): string[] {
   const out: string[] = []
   const r = raw(q)
+  const t = new Set(tokens(q))
   for (const g of d.segments) {
-    const words = tokens(`${g.label} ${g.noun}`).filter((w) => !['without', 'kid', 'owner'].includes(w))
+    const ws = tokens(`${g.label} ${g.noun}`).filter((w) => !['without', 'kid', 'owner'].includes(w))
     const nonParent = /\bnon ?parents?\b/.test(r) && g.key !== 'Parent'
-    const t = new Set(tokens(q))
-    if (nonParent || (words.some((w) => t.has(w)) && !(/\bnon ?parents?\b/.test(r) && g.key === 'Parent'))) out.push(g.key)
+    if (nonParent || (ws.some((w) => t.has(w)) && !(/\bnon ?parents?\b/.test(r) && g.key === 'Parent'))) out.push(g.key)
   }
   return out
 }
 
-function entitiesOf(d: ChatData, ix: Index, q: string): { e: Entities; segments: string[]; video?: boolean; topCodeScore: number } {
+function entitiesOf(d: ChatData, ix: Index, q: string): { e: Entities; segments: string[]; video?: boolean } {
   const qt = tokens(q)
-  const segWords = new Set(d.segments.flatMap((g) => tokens(`${g.label} ${g.noun}`)))
+  const segWords = new Set(d.segments.flatMap((g) => tokens(`${g.label} ${g.noun}`)).filter((w) => !['without', 'kid', 'owner'].includes(w)))
   const content = qt.filter((t) => !segWords.has(t))
   const concept = d.concepts.find((c) => tokens(c.name).some((t) => content.includes(t)))?.id
   const scored = d.codes.map((c) => ({ id: c.id, score: [...ix.codeTokens.get(c.id)!].reduce((n, t) => n + (content.includes(t) ? ix.idf(t) : 0), 0) + (tokens(c.name).filter((t) => content.includes(t)).length ? 1 : 0) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
@@ -44,116 +51,142 @@ function entitiesOf(d: ChatData, ix: Index, q: string): { e: Entities; segments:
   const themeScored = d.themes.map((t) => ({ id: t.id, score: [...ix.themeTokens.get(t.id)!].reduce((n, w) => n + (content.includes(w) ? ix.idf(w) + 1 : 0), 0) })).filter((x) => x.score > 0).sort((a, b) => b.score - a.score)
   const r = raw(q)
   const video = /\bon video\b|\bonly video\b|\bwith video\b/.test(r) ? true : /\baudio only\b/.test(r) ? false : undefined
-  const predicate = concept ? (/\b(chose|choose|choice|take home|took|pick(ed)? .* (in|from) the (choice|task)|did)\b/.test(r) ? 'did' : /\b(warm|reaction|react|showed|face)\b/.test(r) ? 'warmest' : 'said') : undefined
-  return { e: { concept, segment: undefined, codes, theme: themeScored[0] && themeScored[0].score >= 1.5 ? themeScored[0].id : undefined, predicate }, segments: segmentOfQuestion(d, q), video, topCodeScore: top }
+  const predicate = concept ? (/\b(chose|choose|choice|take home|took|did)\b/.test(r) ? 'did' : /\b(warm|reaction|react|showed|face)\b/.test(r) ? 'warmest' : 'said') : undefined
+  return { e: { concept, codes, theme: themeScored[0] && themeScored[0].score >= 1.5 ? themeScored[0].id : undefined, predicate }, segments: segmentOfQuestion(d, q), video }
 }
 
 // ─── helpers over the person table ──────────────────────────────────────────
 
 const who = (ps: Person[]) => ps.map((p) => ({ id: p.id, segment: p.segmentLabel }))
-const noun = (d: ChatData, key: string) => d.segments.find((g) => g.key === key)?.noun ?? key
+const segLabel = (d: ChatData, key: string) => d.segments.find((g) => g.key === key)?.label ?? key
+const segNoun = (d: ChatData, key: string) => d.segments.find((g) => g.key === key)?.noun ?? key
 const conceptName = (d: ChatData, id?: string) => d.concepts.find((c) => c.id === id)?.name ?? ''
 const codeName = (d: ChatData, id: string) => d.codes.find((c) => c.id === id)?.name ?? id
-const scope = (d: ChatData, k: number): Block => ({ type: 'scope', sessions: d.people.length, codes: k, text: `Searched ${d.people.length} accepted sessions · matched ${k} accepted codes` })
-const pct = (p: number) => (p < 0.005 ? 'p < 0.01' : `p = ${p.toFixed(2)}`)
+const conceptCodes = (d: ChatData, id?: string) => (id ? d.codes.filter((c) => tokens(c.name).some((t) => tokens(conceptName(d, id)).includes(t))).map((c) => c.id) : [])
+const scope = (d: ChatData, k: number): Block => ({ type: 'scope', sessions: d.people.length, codes: k, text: `Searched ${d.people.length} accepted ${plural(d.people.length, 'session')} · matched ${k} accepted ${plural(k, 'code')}` })
+const pValue = (p: number) => (p < 0.005 ? 'p < 0.01' : `p = ${p.toFixed(2)}`)
 
-/** The people a predicate is about, and who it is counted against. */
 function predicateOf(d: ChatData, e: Entities): { test: (p: Person) => boolean; base: (p: Person) => boolean; phrase: string; codes: string[] } | undefined {
   if (e.concept) {
     const c = conceptName(d, e.concept)
-    if (e.predicate === 'did') return { test: (p) => p.did === e.concept, base: (p) => p.did !== undefined || true, phrase: `chose ${c} to take home`, codes: [] }
+    if (e.predicate === 'did') return { test: (p) => p.did === e.concept, base: () => true, phrase: `chose ${c} to take home`, codes: [] }
     if (e.predicate === 'warmest') return { test: (p) => p.warmest === e.concept, base: (p) => p.video, phrase: `had their warmest first reaction at ${c}`, codes: [] }
     return { test: (p) => p.said === e.concept, base: () => true, phrase: `picked ${c} first`, codes: [] }
   }
-  if (e.codes.length) {
-    const id = e.codes[0]
-    return { test: (p) => p.codes.includes(id), base: () => true, phrase: `are coded as “${codeName(d, id)}”`, codes: [id] }
-  }
-  if (e.theme) {
-    const t = d.themes.find((x) => x.id === e.theme)!
-    return { test: (p) => p.codes.some((c) => t.codeIds.includes(c)), base: () => true, phrase: `spoke to the theme “${t.name}”`, codes: t.codeIds }
-  }
+  if (e.codes.length) { const id = e.codes[0]; return { test: (p) => p.codes.includes(id), base: () => true, phrase: `said something coded as “${codeName(d, id)}”`, codes: [id] } }
+  if (e.theme) { const t = d.themes.find((x) => x.id === e.theme)!; return { test: (p) => p.codes.some((c) => t.codeIds.includes(c)), base: () => true, phrase: `spoke to the theme “${t.name}”`, codes: t.codeIds } }
   return undefined
 }
 
-// ─── the answers ────────────────────────────────────────────────────────────
+// ─── quotes: one per person, the best first ─────────────────────────────────
 
-/** The accepted codes that stand behind a concept's picks: those whose name speaks of it. */
-const conceptCodes = (d: ChatData, id?: string) => (id ? d.codes.filter((c) => tokens(c.name).some((t) => tokens(conceptName(d, id)).includes(t))).map((c) => c.id) : [])
-
-function counter(d: ChatData, e: Entities, f: Filters, asked: string[], compare: boolean): { blocks: Block[]; rows?: CountRow[]; title?: string; codes: string[] } {
-  const pr = predicateOf(d, e)
-  const pool = d.people.filter((p) => (f.video === undefined ? true : p.video === f.video))
-  if (!pr) {
-    const row: CountRow = { label: f.video === true ? 'on video' : f.video === false ? 'audio-only' : 'in the accepted sessions', n: pool.length, of: d.people.length, who: who(pool) }
-    return { blocks: [{ type: 'text', text: `${row.n} of ${row.of} people are ${row.label}.` }, { type: 'counts', title: 'People', rows: [row] }], rows: [row], title: 'people', codes: [] }
-  }
-  const base = pool.filter(pr.base)
-  const groups = f.segment ? [f.segment] : asked.length || compare ? [...new Set([...asked, ...d.segments.map((g) => g.key)])].slice(0, 2) : []
-  const rows: CountRow[] = groups.length
-    ? groups.map((g) => { const b = base.filter((p) => p.segment === g); const hit = b.filter(pr.test); return { label: noun(d, g), n: hit.length, of: b.length, who: who(hit) } })
-    : [(() => { const hit = base.filter(pr.test); return { label: 'people', n: hit.length, of: base.length, who: who(hit) } })()]
-  const sentence = rows.length === 2
-    ? `${rows[0].n} of ${rows[0].of} ${rows[0].label} ${pr.phrase}, against ${rows[1].n} of ${rows[1].of} ${rows[1].label}.`
-    : rows[0].label === 'people' ? `${rows[0].n} of ${rows[0].of} people ${pr.phrase}.` : `${rows[0].n} of ${rows[0].of} ${rows[0].label} ${pr.phrase}.`
-  const blocks: Block[] = [{ type: 'text', text: sentence }, { type: 'counts', title: pr.phrase, rows, directional: rows.some((r) => r.of < 10) }]
-  if (rows.length === 2) {
-    const p = fisherExact(rows[0].n, rows[0].of - rows[0].n, rows[1].n, rows[1].of - rows[1].n)
-    const small = rows.some((r) => r.of < 10)
-    blocks.push({ type: 'test', p, directional: small, lines: [p >= 0.05 ? 'This gap could be chance at this size.' : 'This gap is unlikely to be chance.', `Fisher's exact test, ${pct(p)}`, ...(small ? ['Directional: a group is under 10 people.'] : [])] })
-  }
-  return { blocks, rows, title: pr.phrase, codes: e.concept ? conceptCodes(d, e.concept) : pr.codes }
-}
-
-const sortQuotes = (a: { q: QuoteItem; s: number }, b: { q: QuoteItem; s: number }) => b.s - a.s || a.q.id.localeCompare(b.q.id)
-
-function quoteFinder(d: ChatData, ix: Index, q: string, e: Entities, f: Filters): { blocks: Block[]; found: number; codes: string[] } {
-  const qt = tokens(q).filter((t) => !d.segments.some((g) => tokens(`${g.label} ${g.noun}`).includes(t)))
+function personQuotes(d: ChatData, ix: Index, qt: string[], e: Entities, f: Filters, force?: string[]): QuoteItem[] {
   const people = new Map(d.people.map((p) => [p.id, p]))
+  const segWords = new Set(d.segments.flatMap((g) => tokens(`${g.label} ${g.noun}`)).filter((w) => !['without', 'kid', 'owner'].includes(w)))
+  const t = qt.filter((x) => !segWords.has(x))
+  const want = force ?? e.codes
   const scored = d.quotes
     .filter((x) => people.has(x.participantId) && (f.segment ? x.segment === f.segment : true) && (f.video === undefined ? true : people.get(x.participantId)!.video === f.video))
     .map((x) => {
       const own = new Set(tokens(x.text))
       const topics = new Set(x.codeIds.flatMap((c) => [...(ix.codeTokens.get(c) ?? [])]))
-      const s = qt.reduce((n, t) => n + (own.has(t) ? ix.idf(t) : 0) + (topics.has(t) ? ix.idf(t) * 0.7 : 0), 0) + (x.codeIds.some((c) => e.codes.includes(c)) ? 3 : 0) + (e.concept && tokens(x.text).some((t) => tokens(conceptName(d, e.concept)).includes(t)) ? 1.5 : 0)
+      const s = t.reduce((n, w) => n + (own.has(w) ? ix.idf(w) : 0) + (topics.has(w) ? ix.idf(w) * 0.7 : 0), 0) + (x.codeIds.some((c) => want.includes(c)) ? 3 : 0) + (force ? 1 : 0)
       return { q: x, s }
     })
-    .sort(sortQuotes)
-    .filter((x, _i, all) => x.s >= 1.5 && x.s >= all[0].s * 0.45)
-  if (!scored.length) return { blocks: [], found: 0, codes: [] }
-  const all = scored.map((x) => x.q)
-  const codes = [...new Set(all.slice(0, 3).flatMap((x) => x.codeIds))].map((id) => ({ id, name: codeName(d, id) }))
-  const blocks: Block[] = [{ type: 'text', text: all.length > 3 ? 'These three moments match your question best. The rest are under “Show all”.' : all.length === 1 ? 'One moment matches your question.' : 'These moments match your question.' }, { type: 'quotes', items: all.slice(0, 3), total: all.length, all, codes }]
-  if (all.slice(0, 3).some((x) => x.uncoded)) blocks.push({ type: 'notCodedYet', text: 'A moment marked “not coded yet” is not under any accepted code, so it does not count toward any theme or number. It is invented mock data for this prototype.' })
-  return { blocks, found: all.length, codes: codes.map((c) => c.id) }
+    .filter((x) => x.s >= 1.5)
+    .sort((a, b) => b.s - a.s || a.q.id.localeCompare(b.q.id))
+  if (!scored.length) return []
+  const floor = scored[0].s * 0.45
+  const seen = new Set<string>()
+  return scored.filter((x) => x.s >= floor).filter((x) => (seen.has(x.q.participantId) ? false : (seen.add(x.q.participantId), true))).map((x) => x.q)
 }
 
-function conceptCompare(d: ChatData, only?: string): { blocks: Block[]; rows: CountRow[]; codes: string[] } {
+const INLINE = 2
+
+function quoteBlocks(d: ChatData, all: QuoteItem[], limit = INLINE): Block[] {
+  if (!all.length) return []
+  const codes = [...new Set(all.slice(0, limit).flatMap((x) => x.codeIds))].map((id) => ({ id, name: codeName(d, id) }))
+  const out: Block[] = [{ type: 'quotes', items: all.slice(0, limit), more: Math.max(0, all.length - limit), all, codes }]
+  if (all.slice(0, limit).some((x) => x.uncoded)) out.push({ type: 'notCodedYet', text: 'A moment marked “not coded yet” is not under any accepted code, so it counts toward no theme and no number. It is invented mock data for this prototype.' })
+  return out
+}
+
+// ─── the answers ────────────────────────────────────────────────────────────
+
+type Done = (blocks: Block[], intent: Intent, found: number, codes: string[], extra?: Partial<NonNullable<ThreadState['last']>>, follow?: string[], links?: SourceLink[]) => AnswerResult
+
+function counter(d: ChatData, e: Entities, f: Filters, asked: string[], compare: boolean) {
+  const pr = predicateOf(d, e)
+  const pool = d.people.filter((p) => (f.video === undefined ? true : p.video === f.video))
+  if (!pr) {
+    const label = f.video === true ? 'on video' : f.video === false ? 'audio-only' : 'in the accepted sessions'
+    const row: CountRow = { label: cap(label), n: pool.length, of: d.people.length, who: who(pool) }
+    return { lead: `${row.n} of ${row.of} people are ${label}.`, rows: [row], title: 'People', phrase: label, codes: [] as string[], test: undefined as Block | undefined }
+  }
+  const base = pool.filter(pr.base)
+  const groups = f.segment ? [f.segment] : asked.length || compare ? [...new Set([...asked, ...d.segments.map((g) => g.key)])].slice(0, 2) : []
+  const rows: CountRow[] = groups.length
+    ? groups.map((g) => { const b = base.filter((p) => p.segment === g); const hit = b.filter(pr.test); return { label: segLabel(d, g), n: hit.length, of: b.length, who: who(hit) } })
+    : [(() => { const hit = base.filter(pr.test); return { label: 'People', n: hit.length, of: base.length, who: who(hit) } })()]
+  let lead = rows.length === 2 ? `${rows[0].n} of ${rows[0].of} ${rows[0].label.toLowerCase()} ${pr.phrase}, against ${rows[1].n} of ${rows[1].of} ${rows[1].label.toLowerCase()}.` : `${rows[0].n} of ${rows[0].of} ${rows[0].label === 'People' ? 'people' : rows[0].label.toLowerCase()} ${pr.phrase}.`
+  let test: Block | undefined
+  if (rows.length === 2) {
+    const p = fisherExact(rows[0].n, rows[0].of - rows[0].n, rows[1].n, rows[1].of - rows[1].n)
+    lead += ` ${p >= 0.05 ? 'The gap could be chance at this size.' : 'The gap is unlikely to be chance.'}`
+    test = { type: 'test', line: `Fisher's exact test, ${pValue(p)}`, p, directional: rows.some((r) => r.of < 10) }
+  }
+  return { lead, rows, title: cap(pr.phrase), phrase: pr.phrase, codes: e.concept ? conceptCodes(d, e.concept) : pr.codes, test, pred: pr }
+}
+
+function quoteAnswer(d: ChatData, ix: Index, q: string, e: Entities, f: Filters, force?: string[]) {
+  const all = personQuotes(d, ix, tokens(q), e, f, force)
+  if (!all.length) return undefined
+  const topId = force?.length ? force.map((id) => ({ id, n: all.filter((x) => x.codeIds.includes(id)).length })).sort((a, b) => b.n - a.n)[0]?.id : all[0].codeIds.find((c) => (force ?? e.codes).includes(c)) ?? all[0].codeIds[0]
+  const top = d.codes.find((c) => c.id === topId)
+  const pool = d.people.filter((p) => (f.segment ? p.segment === f.segment : true) && (f.video === undefined ? true : p.video === f.video))
+  const parts: string[] = []
+  if (top) {
+    const hit = pool.filter((p) => p.codes.includes(top.id))
+    parts.push(`${hit.length} of ${pool.length} ${f.segment ? segNoun(d, f.segment) : 'people'} said something coded as “${top.name}”.`)
+    if (!f.segment) { const bits = d.segments.map((g) => ({ g, k: hit.filter((p) => p.segment === g.key).length })); parts.push(`${bits[0].k} ${plural(bits[0].k, 'was', 'were')} ${bits[0].k === 1 ? bits[0].g.one : bits[0].g.noun} and ${bits[1].k} ${plural(bits[1].k, 'was', 'were')} ${bits[1].k === 1 ? bits[1].g.one : bits[1].g.noun}.`) }
+  } else parts.push(`${all.length} of ${pool.length} ${f.segment ? segNoun(d, f.segment) : 'people'} said something about this in a moment that no accepted code covers yet.`)
+  const shown = Math.min(INLINE, all.length)
+  parts.push(`Here ${shown === 1 ? 'is' : 'are'} ${words(shown)} of them.`)
+  const codes = top ? [top.id] : []
+  const hitBy = (g: string) => d.people.filter((p) => p.segment === g)
+  const counts = top ? { rows: d.segments.map((g) => { const b = hitBy(g.key); const hit = b.filter((p) => p.codes.includes(top.id)); return { label: g.label, n: hit.length, of: b.length, who: who(hit) } }), title: `Said “${top.name}”` } : undefined
+  return { lead: parts.join(' '), all, codes, counts, top }
+}
+
+function conceptAnswer(d: ChatData, only?: string): { blocks: Block[]; rows: ConceptVis[]; counts: CountRow[]; codes: string[] } {
   const list = d.concepts.filter((c) => !only || c.id === only)
-  const rows: CountRow[] = list.flatMap((c) => {
-    const said = d.people.filter((p) => p.said === c.id)
-    const did = d.people.filter((p) => p.did === c.id)
-    const sh = d.people.filter((p) => p.warmest === c.id)
-    return [
-      { label: `${c.name}: said they would pick it first`, n: said.length, of: c.said?.of ?? d.people.length, who: who(said) },
-      { label: `${c.name}: chose it to take home`, n: did.length, of: c.did?.of ?? d.people.length, who: who(did) },
-      { label: `${c.name}: warmest first reaction, on video`, n: sh.length, of: c.showed.of, who: who(sh) },
-    ]
+  const rows: ConceptVis[] = list.map((c) => {
+    const said = d.people.filter((p) => p.said === c.id), did = d.people.filter((p) => p.did === c.id), sh = d.people.filter((p) => p.warmest === c.id)
+    return { id: c.id, letter: c.letter, name: c.name, match: c.match, measures: [
+      { key: 'said', label: 'Said', n: said.length, of: c.said?.of ?? d.people.length, who: who(said) },
+      { key: 'did', label: 'Did', n: did.length, of: c.did?.of ?? d.people.length, who: who(did) },
+      { key: 'showed', label: 'Showed', n: sh.length, of: c.showed.of, basis: `of ${c.showed.of} on video`, who: who(sh) },
+    ] }
   })
-  return { blocks: [{ type: 'text', text: only ? `Said, did and showed for ${list[0].name}.` : 'Said, did and showed for each flavour. Showed counts people on video only.' }, { type: 'counts', title: 'Said, did and showed', rows }, { type: 'text', text: list.map((c) => `${c.name}: ${c.match === 'Agrees' ? 'the three measures agree' : 'the three measures differ'}.`).join(' ') }], rows, codes: [...new Set(list.flatMap((c) => conceptCodes(d, c.id)))] }
+  const agree = list.filter((c) => c.match === 'Agrees').map((c) => c.name), differ = list.filter((c) => c.match !== 'Agrees').map((c) => c.name)
+  const lead = only ? `For ${list[0].name}, said, did and showed ${agree.length ? 'agree' : 'differ'}.` : [agree.length ? `The three measures agree for ${listOf(agree)}.` : '', differ.length ? `They differ for ${listOf(differ)}.` : ''].filter(Boolean).join(' ')
+  const counts: CountRow[] = rows.flatMap((r) => r.measures.map((m) => ({ label: `${r.name}: ${m.label.toLowerCase()}`, n: m.n, of: m.of, who: m.who })))
+  return { blocks: [{ type: 'lead', text: lead }, { type: 'concepts', rows }], rows, counts, codes: [...new Set(list.flatMap((c) => conceptCodes(d, c.id)))] }
 }
 
-function delivery(d: ChatData, e: Entities): { blocks: Block[]; found: number; codes: string[] } | undefined {
+function deliveryAnswer(d: ChatData, e: Entities) {
   const t = d.themes.find((x) => x.id === e.theme)
   if (!t) return undefined
   const read = d.people.filter((p) => p.delivery[t.id])
   if (!read.length) return undefined
-  const rows: CountRow[] = FIT_ORDER.map((fit) => { const ps = read.filter((p) => p.delivery[t.id].fit === fit); return { label: fit, n: ps.length, of: read.length, who: who(ps) } }).filter((r) => r.n > 0)
+  const by = (fit: string) => read.filter((p) => p.delivery[t.id].fit === fit)
+  const matched = by(FIT_LABEL.Matches), off = by(FIT_LABEL['Pulls against']), hes = by(FIT_LABEL.Uncertain), split = by(SPLIT)
+  const bits = [off.length ? `${off.length} sounded flat or tense` : '', hes.length ? `${hes.length} hesitated` : '', split.length ? `${split.length} ${plural(split.length, 'was', 'were')} split across codes` : ''].filter(Boolean)
+  const lead = [`${t.n} of ${t.of} people who raised “${t.name}” spoke ${t.side === 'for' ? 'in favour of' : 'against'} it.`, `For ${matched.length} of the ${read.length}, how they sounded matched what they said.`, bits.length ? `${bits.join(' and ')}.` : ''].filter(Boolean).join(' ')
   const index = new Map(d.quotes.map((q) => [q.id, q]))
-  const moments: QuoteItem[] = read.filter((p) => [FIT_LABEL['Pulls against'], FIT_LABEL.Uncertain].includes(p.delivery[t.id].fit)).flatMap((p) => { const x = index.get(p.delivery[t.id].quoteId ?? ''); return x ? [{ ...x, note: `${p.delivery[t.id].fit}${p.delivery[t.id].reason ? `: ${p.delivery[t.id].reason}` : ''}` }] : [] })
-  const blocks: Block[] = [{ type: 'text', text: `${rows.map((r, i) => (i === 0 ? `${r.n} of ${read.length} people read on “${t.name}” ${r.label}` : `${r.n} ${r.label}`)).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` }, { type: 'counts', title: `Delivery on “${t.name}”`, rows }]
-  if (moments.length) blocks.push({ type: 'quotes', items: moments.slice(0, 3), total: moments.length, all: moments, codes: [] })
-  return { blocks, found: moments.length, codes: t.codeIds }
+  const moments: QuoteItem[] = [...off, ...hes].flatMap((p) => { const x = index.get(p.delivery[t.id].quoteId ?? ''); return x ? [{ ...x, note: `${p.delivery[t.id].fit}${p.delivery[t.id].reason ? `. ${p.delivery[t.id].reason}` : ''}` }] : [] })
+  const rows: CountRow[] = FIT_ORDER.map((fit) => { const ps = by(fit); return { label: fit, n: ps.length, of: read.length, who: who(ps) } }).filter((r) => r.n > 0)
+  return { lead, moments, rows, codes: t.codeIds, theme: t }
 }
 
 function nearby(d: ChatData, ix: Index, q: string): string[] {
@@ -161,7 +194,6 @@ function nearby(d: ChatData, ix: Index, q: string): string[] {
   const s = d.codes.map((c) => ({ c, n: [...ix.codeTokens.get(c.id)!].filter((t) => qt.has(t)).length })).sort((a, b) => b.n - a.n || b.c.people - a.c.people || a.c.id.localeCompare(b.c.id))
   return s.slice(0, 3).map((x) => x.c.name)
 }
-
 const noResult = (d: ChatData, ix: Index, q: string): Block => ({ type: 'noResult', text: 'I found nothing in the accepted sessions about that.', nearby: nearby(d, ix, q) })
 
 // ─── routing ────────────────────────────────────────────────────────────────
@@ -173,7 +205,12 @@ const ASK_COUNT = /\b(how many|count|number of)\b/
 const ASK_COMPARE = /\b(compare|versus|vs|differ(ent|ence)?|by segment|between)\b/
 const ASK_CONCEPTS = /\b(said,? did|said did and showed|for each flavou?rs?|each flavou?rs?)\b|\bsaid\b.*\bdid\b.*\bshowed\b/
 const ASK_DELIVERY = /\b(sound(ed)?|tone|deliver(y|ed)|hesitat\w*|voice)\b/
+const ASK_MAP = /\b(theme map|map of (the )?themes|show (me )?(the )?themes|what themes|themes? (map|bubbles?))\b/
 const FOLLOW_FILTER = /^(and )?(only|just|now)\b|^only\b/
+const FOLLOW_WHO = /^show who\b/
+const FOLLOW_QUOTES = /^show (me )?(the )?quotes\b/
+const FOLLOW_COMPARE = /^compare segments?\b/
+const INTENT_WORDS = /\b(how many|count|number|chart|graph|compare|said|did|showed|sound|quote|why|should|recommend|show|only|theme)\b/
 
 export function answer(question: string, thread: ThreadState, studyId: string): AnswerResult {
   const d = chatDataFor(studyId)
@@ -182,35 +219,72 @@ export function answer(question: string, thread: ThreadState, studyId: string): 
   const ix = indexOf(d)
   const r = raw(question)
   const ent = entitiesOf(d, ix, question)
-  const done = (blocks: Block[], intent: Intent, found: number, codes: string[], extra: Partial<NonNullable<ThreadState['last']>> = {}, follow: string[] = []): AnswerResult => {
-    const k = codes.length
-    const out: Block[] = [...(blocks.some((b) => b.type === 'refusal' || b.type === 'noResult') && !blocks.some((b) => b.type === 'quotes' || b.type === 'counts') ? [] : [scope(d, k)]), ...blocks]
-    if (k > 0 || found > 0) out.push({ type: 'howAnswered', lines: [`Searched ${d.people.length} accepted sessions.`, `Codes used: ${codes.map((c) => codeName(d, c)).join(', ') || 'none'}.`, 'Excluded sessions are never searched, counted or quoted.'] })
-    const f = follow.filter(Boolean)
-    if (f.length) out.push({ type: 'followUps', items: f })
-    return { blocks: out, thread: { last: { intent, question, entities: ent.e, filters: extra.filters ?? {}, ...extra } }, steps: { sessions: d.people.length, found } }
+  const done: Done = (blocks, intent, found, codes, extra = {}, follow = [], links = []) => {
+    const out: Block[] = [...blocks]
+    if (links.length) out.push(sourcesBlock(links))
+    if (!blocks.some((b) => b.type === 'noResult' || b.type === 'clarify')) out.push(scope(d, codes.length))
+    if (follow.length) out.push({ type: 'followUps', items: follow })
+    return { blocks: out, thread: { last: { intent, question, entities: extra.entities ?? ent.e, filters: extra.filters ?? {}, counts: extra.counts, countsTitle: extra.countsTitle } }, steps: { sessions: d.people.length, found } }
   }
-
-  // Follow-ups reuse the turn before.
   const last = thread.last
-  if (last && FOLLOW_FILTER.test(r)) {
+
+  if (last && last.intent !== 'themeMap' && last.intent !== 'none' && FOLLOW_FILTER.test(r)) {
     const filters: Filters = { ...last.filters, ...(ent.segments[0] ? { segment: ent.segments[0] } : {}), ...(ent.video !== undefined ? { video: ent.video } : {}) }
-    if (ent.segments[0] || ent.video !== undefined) return runIntent(d, ix, last.intent, last.question, last.entities, filters, ent.segments, done)
+    if (ent.segments[0] || ent.video !== undefined) return run(d, ix, done, last.intent, last.question, last.entities, filters, ent.segments)
   }
+  if (last?.counts && FOLLOW_WHO.test(r)) return done([{ type: 'lead', text: 'Here are the people behind each count.' }, { type: 'who', rows: last.counts }], 'count', last.counts.length, [], { counts: last.counts, countsTitle: last.countsTitle, entities: last.entities, filters: last.filters }, ['As a chart', 'Show the quotes'])
+  if (last && FOLLOW_QUOTES.test(r)) {
+    const codes = last.entities.concept ? conceptCodes(d, last.entities.concept) : last.entities.codes
+    const x = quoteAnswer(d, ix, last.question, last.entities, last.filters, codes.length ? codes : undefined)
+    if (x) return done([{ type: 'lead', text: x.lead }, ...quoteBlocks(d, x.all)], 'quotes', x.all.length, x.codes, { filters: last.filters, counts: x.counts?.rows, countsTitle: x.counts?.title, entities: last.entities }, ['Only parents', 'Show as a chart'], [...codeLinks(d, x.codes), ...momentLinks(x.all)])
+  }
+  if (last && FOLLOW_COMPARE.test(r)) return run(d, ix, done, 'compare', last.question, last.entities, last.filters.video === undefined ? {} : { video: last.filters.video }, [])
   if (ASK_CHART.test(r)) {
-    if (last?.counts) return done([{ type: 'text', text: 'Bars show n of N people.' }, { type: 'chart', title: last.countsTitle ?? 'Counts', bars: last.counts }], 'chart', last.counts.length, (last.entities.concept ? conceptCodes(d, last.entities.concept) : last.entities.codes), { counts: last.counts, countsTitle: last.countsTitle, filters: last.filters, entities: last.entities } as never, ['Only parents', 'Show the quotes behind this'])
+    const lastQuotes = last?.counts
+    if (lastQuotes) { const rows = lastQuotes; return done([{ type: 'lead', text: rows.length > 1 ? 'Here is the chart for each group.' : 'Here is the chart.' }, { type: 'chart', title: last.countsTitle ?? 'Counts', bars: withBarQuotes(d, rows, last.entities) }], 'chart', rows.length, last.entities.concept ? conceptCodes(d, last.entities.concept) : last.entities.codes, { counts: rows, countsTitle: last.countsTitle, entities: last.entities, filters: last.filters }, ['Show the quotes', 'Compare segments'], last.entities.concept ? conceptLink(d, last.entities.concept) : codeLinks(d, last.entities.codes)) }
     const c = predicateOf(d, ent.e) ? counter(d, ent.e, {}, ent.segments, true) : undefined
-    if (c?.rows) return done([...c.blocks, { type: 'chart', title: c.title ?? 'Counts', bars: c.rows }], 'chart', c.rows.length, c.codes, { counts: c.rows, countsTitle: c.title })
+    if (c && c.pred) return done([{ type: 'lead', text: c.rows.length > 1 ? 'Here is the chart for each group.' : 'Here is the chart.' }, { type: 'chart', title: c.title, bars: withBarQuotes(d, c.rows, ent.e) }], 'chart', c.rows.length, c.codes, { counts: c.rows, countsTitle: c.title }, ['Show the quotes', 'Compare segments'], ent.e.concept ? conceptLink(d, ent.e.concept) : codeLinks(d, c.codes))
     return done([{ type: 'noResult', text: 'There is nothing to chart yet. Ask a counting question first, then ask for a chart.', nearby: [] }], 'none', 0, [])
   }
   if (REFUSE_OUTSIDE.test(r)) return done([{ type: 'refusal', text: 'I only answer from this study’s accepted sessions. I can’t compare with other studies, the industry or general knowledge.' }], 'refusal', 0, [])
   if (REFUSE_ADVICE.test(r)) {
     const only = ent.e.concept
-    const ev = conceptCompare(d, only)
-    const qf = only ? quoteFinder(d, ix, `${conceptName(d, only)} pick`, { ...ent.e, codes: d.codes.filter((c) => c.id.includes('pick') && tokens(c.name).some((t) => tokens(conceptName(d, only)).includes(t))).map((c) => c.id) }, {}) : { blocks: [], found: 0, codes: [] as string[] }
-    return done([{ type: 'refusal', text: 'I can’t tell you what to launch, pick or expect. I report what people said and did. Here is the evidence that bears on it.' }, ...ev.blocks, ...qf.blocks.filter((b) => b.type === 'quotes')], 'refusal', qf.found, ev.codes, { counts: ev.rows, countsTitle: 'Said, did and showed' }, ['As a chart', 'Only parents'])
+    const list = d.concepts.filter((c) => !only || c.id === only)
+    const sentences = list.map((c) => { const said = d.people.filter((p) => p.said === c.id).length, did = d.people.filter((p) => p.did === c.id).length, sh = d.people.filter((p) => p.warmest === c.id).length; return `${sh} of ${c.showed.of} people on video had their warmest first reaction at ${c.name}, ${said} of ${c.said?.of ?? d.people.length} picked it first and ${did} of ${c.did?.of ?? d.people.length} chose it to take home.` })
+    const x = only ? quoteAnswer(d, ix, `${conceptName(d, only)} pick`, { ...ent.e, codes: conceptCodes(d, only) }, {}, conceptCodes(d, only)) : undefined
+    const quotes = x ? x.all.slice(0, 1) : []
+    // With no flavour named, the evidence is the Said, did and showed rows rather than a long paragraph.
+    const vis = conceptAnswer(d, only)
+    const evidence: Block[] = only ? quoteBlocks(d, x?.all ?? [], 1) : [vis.blocks[1]]
+    const another = d.concepts[1] ?? d.concepts[0]
+    return done([{ type: 'refusal', text: only ? `I can’t recommend a decision, but here is what the study found. ${sentences.join(' ')}` : 'I can’t recommend a decision, but here is what people said, did and showed for each flavour.' }, ...evidence], 'refusal', quotes.length, only ? conceptCodes(d, only) : [], { entities: { ...ent.e, concept: only }, counts: vis.counts, countsTitle: 'Said, did and showed' }, only ? ['Show the quotes', 'Show as a chart'] : ['Show as a chart', another && d.segments[0] ? `Count the ${d.segments[0].noun} who picked ${another.name} first` : ''].filter(Boolean), only ? conceptLink(d, only) : d.concepts.flatMap((c) => conceptLink(d, c.id)))
   }
-  return runIntent(d, ix, pickIntent(r, ent), question, ent.e, { ...(ent.segments.length === 1 && !ASK_COMPARE.test(r) && !ASK_COUNT.test(r) ? { segment: ent.segments[0] } : {}), ...(ent.video !== undefined ? { video: ent.video } : {}) }, ent.segments, done)
+  // A short, vague topic that sits in two or more guide questions gets one clarifying question.
+  const content = tokens(question)
+  if (!INTENT_WORDS.test(r) && content.length > 0 && content.length <= 2 && ent.e.codes.length >= 2) {
+    const byQ = new Map<string, string>()
+    for (const id of ent.e.codes) { const c = d.codes.find((x) => x.id === id); if (c && !byQ.has(c.questionId)) byQ.set(c.questionId, c.name) }
+    if (byQ.size >= 2) return done([{ type: 'clarify', text: 'Which of these do you mean?', chips: [...byQ.values()].slice(0, 3).map((n) => `What did people say about ${lowerFirst(n)}?`) }], 'none', 0, [])
+  }
+  if (ASK_MAP.test(r)) {
+    const m = themeMap(d)
+    if (!m.bubbles.length) return done([noResult(d, ix, question)], 'none', 0, [])
+    const top = m.bubbles[0]
+    return done([{ type: 'lead', text: `${m.bubbles.length} accepted ${plural(m.bubbles.length, 'theme')} ${plural(m.bubbles.length, 'has', 'have')} 3 or more people. The largest, “${top.name}”, was raised by ${top.people.all.n} of ${top.people.all.of} people.${m.leftOff ? ` ${m.leftOff} ${plural(m.leftOff, 'theme')} with fewer than 3 people ${plural(m.leftOff, 'is', 'are')} left off.` : ''}` }, { type: 'themeMap', map: m }], 'themeMap', m.bubbles.length, [...new Set(d.themes.flatMap((t) => t.codeIds))], { entities: { codes: d.themes.find((t) => t.id === top.id)!.codeIds, theme: top.id }, counts: d.segments.map((g) => ({ label: g.label, n: top.people[g.key].n, of: top.people[g.key].of, who: who(d.people.filter((p) => p.segment === g.key && p.codes.some((c) => d.themes.find((t) => t.id === top.id)!.codeIds.includes(c)))) })), countsTitle: `Raised “${top.name}”` }, ['Show the quotes', 'Show as a chart'], m.bubbles.flatMap((b) => themeLink(d, b.id)).slice(0, 3))
+  }
+  const intent = pickIntent(r, ent)
+  const filters: Filters = { ...(ent.segments.length === 1 && !ASK_COMPARE.test(r) && !ASK_COUNT.test(r) ? { segment: ent.segments[0] } : {}), ...(ent.video !== undefined ? { video: ent.video } : {}) }
+  return run(d, ix, done, intent, question, ent.e, filters, ent.segments)
+}
+
+function withBarQuotes(d: ChatData, rows: CountRow[], e: Entities) {
+  const codes = e.concept ? conceptCodes(d, e.concept) : e.codes
+  return rows.map((row) => {
+    const ids = new Set(row.who.map((w) => w.id))
+    const seen = new Set<string>()
+    const quotes = d.quotes.filter((q) => ids.has(q.participantId) && (codes.length ? q.codeIds.some((c) => codes.includes(c)) : true)).sort((a, b) => a.id.localeCompare(b.id)).filter((q) => (seen.has(q.participantId) ? false : (seen.add(q.participantId), true)))
+    return { ...row, quotes }
+  })
 }
 
 function pickIntent(r: string, ent: ReturnType<typeof entitiesOf>): Intent {
@@ -221,19 +295,25 @@ function pickIntent(r: string, ent: ReturnType<typeof entitiesOf>): Intent {
   return 'quotes'
 }
 
-type Done = (blocks: Block[], intent: Intent, found: number, codes: string[], extra?: Partial<NonNullable<ThreadState['last']>>, follow?: string[]) => AnswerResult
-
-function runIntent(d: ChatData, ix: Index, intent: Intent, question: string, e: Entities, f: Filters, asked: string[], done: Done): AnswerResult {
-  const q = question
-  if (intent === 'concepts') { const c = conceptCompare(d, e.concept && !/each/.test(raw(q)) ? e.concept : undefined); return done(c.blocks, 'concepts', c.rows.length, c.codes, { counts: c.rows, countsTitle: 'Said, did and showed', filters: f }, ['As a chart', 'Only on video']) }
-  if (intent === 'delivery') { const x = delivery(d, e); if (x) return done(x.blocks, 'delivery', x.found, x.codes, { filters: f }, ['Only on video', 'Why do people say this?']) }
+function run(d: ChatData, ix: Index, done: Done, intent: Intent, question: string, e: Entities, f: Filters, asked: string[]): AnswerResult {
+  const other = d.segments.find((g) => g.key !== f.segment)
+  if (intent === 'concepts') {
+    const c = conceptAnswer(d, e.concept && !/each/.test(raw(question)) ? e.concept : undefined)
+    return done(c.blocks, 'concepts', c.rows.length, c.codes, { counts: c.counts, countsTitle: 'Said, did and showed', filters: f }, ['Show as a chart', d.segments[0] && d.concepts[1] ? `Count the ${d.segments[0].noun} who picked ${d.concepts[1].name} first` : ''].filter(Boolean), d.concepts.flatMap((x) => conceptLink(d, x.id)))
+  }
+  if (intent === 'delivery') {
+    const x = deliveryAnswer(d, e)
+    if (x) return done([{ type: 'lead', text: x.lead }, ...quoteBlocks(d, x.moments)], 'delivery', x.moments.length, x.codes, { filters: f, counts: x.rows, countsTitle: `Delivery on ${x.theme.name}` }, ['Only on video', 'Show as a chart'], [...themeLink(d, x.theme.id), ...momentLinks(x.moments)])
+  }
   if (intent === 'count' || intent === 'compare') {
     const c = counter(d, e, f, asked, intent === 'compare')
-    return done(c.blocks, intent, c.rows?.length ?? 0, c.codes, { counts: c.rows, countsTitle: c.title, filters: f }, c.rows ? ['As a chart', f.segment ? 'Compare parents and adults without children' : 'Only parents'] : [])
+    const blocks: Block[] = [{ type: 'lead', text: c.lead }, { type: 'counts', rows: c.rows }, ...(c.test ? [c.test] : [])]
+    return done(blocks, intent, c.rows.length, c.codes, { counts: c.rows, countsTitle: c.title, filters: f }, ['Show who', 'As a chart'], e.concept ? conceptLink(d, e.concept) : codeLinks(d, c.codes))
   }
-  const x = quoteFinder(d, ix, q, e, f)
-  if (!x.blocks.length) return done([noResult(d, ix, q)], 'none', 0, [], { filters: f })
-  return done(x.blocks, 'quotes', x.found, x.codes, { filters: f }, ['Only parents', 'Only on video', 'How many people said this?'])
+  const x = quoteAnswer(d, ix, question, e, f)
+  if (!x) return done([noResult(d, ix, question)], 'none', 0, [], { filters: f })
+  const follow = [f.segment ? (other ? `Only ${other.noun}` : '') : `Only ${d.segments[0].noun}`, 'Show as a chart', x.top ? `Count the people who said ${lowerFirst(x.top.name)}` : ''].filter(Boolean).slice(0, 3)
+  return done([{ type: 'lead', text: x.lead }, ...quoteBlocks(d, x.all)], 'quotes', x.all.length, x.codes, { filters: f, counts: x.counts?.rows, countsTitle: x.counts?.title }, follow, [...codeLinks(d, x.codes), ...momentLinks(x.all)])
 }
 
 /** Suggested questions drawn from the study's real items. */
@@ -242,14 +322,16 @@ export function suggestionsFor(studyId: string): { group: string; items: string[
   if (!d) return []
   if (studyId === 'ice-cream-flavours')
     return [
-      { group: 'Find quotes', items: ['Why do people go back to their usual flavour?', 'Should we launch Mango Lassi?'] },
+      { group: 'Find quotes', items: ['Why do people go back to their usual flavour?'] },
       { group: 'Count and compare', items: ['How many parents picked Cookie Dough Crunch first?', 'Said, did and showed for each flavour', 'How did people sound on the safe choice?'] },
-      { group: 'Show a chart', items: ['Chart how many parents and adults picked Cookie Dough Crunch first'] },
+      { group: 'Show a chart', items: ['Chart how many parents and adults picked Cookie Dough Crunch first', 'Show the theme map'] },
+      { group: 'Test its limits', items: ['Should we launch Mango Lassi?', 'What did people think of the packaging?'] },
     ]
   const top = [...d.codes].sort((a, b) => b.people - a.people || a.id.localeCompare(b.id))
   const th = d.themes[0]
   return [
     { group: 'Find quotes', items: top.slice(0, 2).map((c) => `Why do people say ${lowerFirst(c.name)}?`) },
     { group: 'Count and compare', items: [top[0] ? `How many people said ${lowerFirst(top[0].name)}?` : '', th ? `How did people sound on ${lowerFirst(th.name)}?` : ''].filter(Boolean) },
+    { group: 'Show a chart', items: ['Show the theme map'] },
   ].map((g) => ({ ...g, items: g.items.slice(0, 3) }))
 }

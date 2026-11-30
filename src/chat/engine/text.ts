@@ -31,4 +31,4 @@ export function tokens(text: string): string[] {
 }
 export const raw = (text: string) => text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
 export const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
-export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+export const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`

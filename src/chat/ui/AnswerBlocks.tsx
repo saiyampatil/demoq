@@ -1,33 +1,47 @@
 // How each kind of answer block looks. Presentation only: every block arrives with its numbers and words already computed by the engine.
 // Small components with props, so a redesign can replace them without touching the engine.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { cn } from '@/components/cn'
 import { ClipPlayer } from '@/components/ClipPlayer'
 import { PlayIcon } from '@/components/icons'
+import { Tooltip } from '@/components/Tooltip'
 import { useToast } from '@/components/Toast'
 import { hasVideo } from '@/mock/emotion'
 import { RespondentQuote } from '@/apps/researcher/analysis/a2/ui'
 import { mmss } from '../engine/text'
-import type { Block, CountRow, QuoteItem } from '../engine/types'
+import type { Block, CountRow, QuoteItem, ThemeBubble } from '../engine/types'
+import { BarChart, ConceptRows } from './charts'
+import { ThemeMapCard } from './ThemeMapCard'
 
-const btn = 'inline-flex min-h-9 items-center gap-1 rounded-xs px-2 text-sm font-medium text-iris-700 hover:bg-haze focus-visible:outline-2 focus-visible:outline-iris-600'
+export const citation = (q: QuoteItem) => `“${q.text}” (${q.participantId}, ${q.segmentOne}, ${mmss(q.atSec)})`
+const link = 'inline-flex min-h-9 items-center rounded-xs px-1 text-sm font-medium text-iris-700 hover:underline focus-visible:outline-2 focus-visible:outline-iris-600'
 
-export const citation = (q: QuoteItem) => `“${q.text}” (${q.participantId}, ${q.segmentLabel}, ${mmss(q.atSec)})`
+export function IconButton({ label, onClick, children, testid, show = true }: { label: string; onClick: () => void; children: ReactNode; testid?: string; show?: boolean }) {
+  return (
+    <Tooltip content={label} align="right">
+      <button type="button" onClick={onClick} aria-label={label} data-testid={testid} className={cn('inline-flex size-9 items-center justify-center rounded-xs text-graphite hover:bg-haze hover:text-ink focus-visible:outline-2 focus-visible:outline-iris-600', !show && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}>{children}</button>
+    </Tooltip>
+  )
+}
+export const CopyGlyph = () => <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.5" /><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5" /></svg>
+export const PinGlyph = () => <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><path d="M9.5 2.5l4 4-2 .5-2.5 2.5.3 3-1 1-2-2-3 3M6.5 5.5l-2 .5-1 1 6 6" /></svg>
 
-function QuoteCard({ q, onPin }: { q: QuoteItem; onPin?: (q: QuoteItem) => void }) {
+/** One quote, inline: a left rule, the respondent's words in italics, then who, which group and when, with Play, Copy and Pin as icons. */
+export function QuoteLine({ q, onPin }: { q: QuoteItem; onPin?: (q: QuoteItem) => void }) {
   const [play, setPlay] = useState(false)
   const toast = useToast()
   return (
-    <li className="flex flex-col gap-1 rounded-sm border border-mist bg-surface p-3" data-testid="chat-quote" data-id={q.id}>
+    <div className="group flex flex-col gap-0.5 border-l-2 border-mist py-0.5 pl-3" data-testid="chat-quote" data-id={q.id}>
       <RespondentQuote className="text-[15px] leading-snug">{q.text}</RespondentQuote>
-      <p className="text-xs text-graphite tabular-nums" data-testid="chat-quote-meta">{q.participantId} · {q.segmentLabel} · {mmss(q.atSec)}{q.uncoded ? ' · not coded yet' : ''}{q.note ? ` · ${q.note}` : ''}</p>
-      <div className="flex flex-wrap items-center gap-1">
-        <button type="button" className={btn} onClick={() => setPlay((p) => !p)} aria-expanded={play}><PlayIcon size={11} /> {play ? 'Close' : 'Play'}</button>
-        <button type="button" className={btn} onClick={() => { void navigator.clipboard?.writeText(citation(q)); toast('Copied with its citation') }}>Copy with citation</button>
-        {onPin && <button type="button" className={btn} onClick={() => onPin(q)} data-testid="chat-pin">Pin</button>}
+      <div className="flex items-center gap-1 text-xs text-graphite">
+        <IconButton label={play ? 'Close player' : 'Play'} onClick={() => setPlay((p) => !p)} testid="chat-play" show><PlayIcon size={12} /></IconButton>
+        <span className="min-w-0 flex-1 tabular-nums" data-testid="chat-quote-meta">{q.participantId} · {q.segmentOne} · {mmss(q.atSec)}{q.uncoded ? ' · not coded yet' : ''}</span>
+        <IconButton label="Copy with citation" onClick={() => { void navigator.clipboard?.writeText(citation(q)); toast('Copied with its citation') }} testid="chat-copy" show={false}><CopyGlyph /></IconButton>
+        {onPin && <IconButton label="Pin" onClick={() => onPin(q)} testid="chat-pin" show={false}><PinGlyph /></IconButton>}
       </div>
+      {q.note && <p className="pl-1 text-xs text-graphite" data-testid="chat-quote-note">{q.note}</p>}
       {play && <ClipPlayer label={`${q.participantId} · ${mmss(q.atSec)}`} startSec={q.atSec} audioOnly={!hasVideo(q.participantId)} />}
-    </li>
+    </div>
   )
 }
 
@@ -35,81 +49,60 @@ function Quotes({ b, onPin }: { b: Extract<Block, { type: 'quotes' }>; onPin: (t
   const [all, setAll] = useState(false)
   const items = all ? b.all : b.items
   return (
-    <div className="flex flex-col gap-2" data-testid="chat-quotes">
-      <ul className="flex flex-col gap-2">{items.map((q) => <QuoteCard key={q.id} q={q} onPin={(x) => onPin(citation(x), { type: 'quotes', items: [x], total: 1, all: [x], codes: [] })} />)}</ul>
-      {b.total > b.items.length && <button type="button" className={cn(btn, 'self-start')} onClick={() => setAll((a) => !a)} data-testid="show-all">{all ? 'Show fewer' : `Show all ${b.total}`}</button>}
-      {b.codes.length > 0 && <p className="text-xs text-graphite">Matched codes: {b.codes.map((c) => c.name).join(', ')}</p>}
+    <div className="flex flex-col gap-3" data-testid="chat-quotes">
+      {items.map((q) => <QuoteLine key={q.id} q={q} onPin={(x) => onPin(citation(x), { type: 'quotes', items: [x], more: 0, all: [x], codes: [] })} />)}
+      {b.more > 0 && <button type="button" className={cn(link, 'self-start')} onClick={() => setAll((a) => !a)} data-testid="more-quotes">{all ? 'Fewer quotes' : `More quotes (${b.more})`}</button>}
     </div>
   )
 }
 
-function WhoList({ row, onBack }: { row: CountRow; onBack: () => void }) {
+function WhoList({ row, onBack }: { row: CountRow & { quotes?: QuoteItem[] }; onBack: () => void }) {
   return (
-    <div className="flex flex-col gap-1" data-testid="chat-who">
-      <button type="button" className={cn(btn, 'self-start')} onClick={onBack}>‹ Back to the answer</button>
-      <p className="text-sm font-medium text-ink">{row.label}: {row.n} of {row.of} people</p>
-      <ul className="divide-y divide-mist rounded-sm border border-mist">{row.who.map((w) => <li key={w.id} className="flex gap-2 px-3 py-2 text-sm"><span className="font-medium tabular-nums">{w.id}</span><span className="text-graphite">{w.segment}</span></li>)}</ul>
+    <div className="flex flex-col gap-2" data-testid="chat-who">
+      <button type="button" className={cn(link, 'self-start')} onClick={onBack}>‹ Back to the answer</button>
+      <p className="text-sm font-medium text-ink">{row.label} · {row.n} of {row.of} people</p>
+      <ul className="flex flex-col">{row.who.map((w) => <li key={w.id} className="flex gap-2 py-1 text-sm"><span className="font-medium tabular-nums">{w.id}</span><span className="text-graphite">{w.segment}</span></li>)}</ul>
+      {(row.quotes?.length ?? 0) > 0 && <div className="flex flex-col gap-3">{row.quotes!.map((q) => <QuoteLine key={q.id} q={q} />)}</div>}
     </div>
   )
 }
 
-function Counts({ b, onPin }: { b: Extract<Block, { type: 'counts' }>; onPin: (title: string, block: Block) => void }) {
+function Counts({ rows }: { rows: CountRow[] }) {
   const [who, setWho] = useState<CountRow | null>(null)
   if (who) return <WhoList row={who} onBack={() => setWho(null)} />
   return (
-    <div className="flex flex-col gap-1" data-testid="chat-counts">
-      <ul className="divide-y divide-mist rounded-sm border border-mist">
-        {b.rows.map((r) => (
-          <li key={r.label} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 text-ink">{r.label}</span>
-            <span className="font-medium tabular-nums text-ink" data-testid="chat-count">{r.n} of {r.of} people</span>
-            {r.who.length > 0 && <button type="button" className={btn} onClick={() => setWho(r)} data-testid="show-who">Show who</button>}
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center gap-2">
-        {b.directional && <span className="rounded-xs border border-mist px-1 text-xs text-graphite" data-testid="chat-directional">Directional</span>}
-        <button type="button" className={btn} onClick={() => onPin(b.title ?? 'Counts', b)}>Pin</button>
-      </div>
-    </div>
-  )
-}
-
-function Chart({ b, onPin }: { b: Extract<Block, { type: 'chart' }>; onPin: (title: string, block: Block) => void }) {
-  const [who, setWho] = useState<CountRow | null>(null)
-  if (who) return <WhoList row={who} onBack={() => setWho(null)} />
-  return (
-    <div className="flex flex-col gap-2 rounded-sm border border-mist p-3" data-testid="chat-chart">
-      <p className="text-sm font-medium text-ink">{b.title}</p>
-      {b.bars.map((r) => (
-        <button key={r.label} type="button" onClick={() => setWho(r)} className="flex flex-col gap-1 rounded-xs text-left hover:bg-haze focus-visible:outline-2 focus-visible:outline-iris-600" aria-label={`${r.label}: ${r.n} of ${r.of} people. Show who.`}>
-          <span className="flex justify-between text-sm"><span className="text-ink">{r.label}</span><span className="tabular-nums text-graphite" data-testid="chart-label">{r.n} of {r.of} people</span></span>
-          <span className="block h-3 rounded-xs bg-haze"><span className="block h-3 rounded-xs bg-iris-600" style={{ width: `${r.of ? (r.n / r.of) * 100 : 0}%` }} data-testid="chart-bar" /></span>
-        </button>
+    <ul className="flex flex-col" data-testid="chat-counts">
+      {rows.map((r) => (
+        <li key={r.label} className="flex flex-wrap items-baseline gap-x-2 py-1 text-sm text-ink">
+          <span>{r.label} ·</span><strong className="font-semibold tabular-nums" data-testid="chat-count">{r.n} of {r.of} people</strong>
+          {r.who.length > 0 && <button type="button" className={cn(link, 'min-h-9')} onClick={() => setWho(r)} data-testid="show-who">Show who</button>}
+        </li>
       ))}
-      <button type="button" className={cn(btn, 'self-start')} onClick={() => onPin(b.title, b)}>Pin</button>
-    </div>
+    </ul>
   )
 }
 
-export function AnswerBlock({ b, onSend, onPin }: { b: Block; onSend: (q: string) => void; onPin: (title: string, block: Block) => void }) {
+export function AnswerBlock({ b, studyId, expanded, onSend, onPin }: { b: Block; studyId: string; expanded: boolean; onSend: (q: string) => void; onPin: (title: string, block: Block) => void }) {
+  const [group, setGroup] = useState<(CountRow & { quotes?: QuoteItem[] }) | null>(null)
   switch (b.type) {
-    case 'text': return <p className="text-[15px] leading-relaxed text-ink">{b.text}</p>
+    case 'lead': return <p className="text-[15px] leading-relaxed text-ink" data-testid="chat-lead">{b.text}</p>
+    case 'refusal': return <p className="text-[15px] leading-relaxed text-ink" data-testid="chat-refusal">{b.text}</p>
     case 'quotes': return <Quotes b={b} onPin={onPin} />
-    case 'counts': return <Counts b={b} onPin={onPin} />
-    case 'test': return <div className="rounded-sm bg-haze px-3 py-2 text-sm text-ink" data-testid="chat-test">{b.lines.map((l, i) => <p key={l} className={i === 0 ? 'font-medium' : 'text-graphite'}>{l}</p>)}</div>
-    case 'chart': return <Chart b={b} onPin={onPin} />
-    case 'scope': return <p className="text-xs text-graphite" data-testid="chat-scope">{b.text}</p>
-    case 'howAnswered': return <details className="text-xs text-graphite"><summary className="min-h-9 cursor-pointer py-2">How I answered</summary><ul className="list-disc pl-4">{b.lines.map((l) => <li key={l}>{l}</li>)}</ul></details>
-    case 'notCodedYet': return <p className="rounded-sm border border-dashed border-mist-strong px-3 py-2 text-sm text-graphite" data-testid="chat-uncoded">{b.text}</p>
-    case 'refusal': return <p className="rounded-sm border border-pending-line bg-pending-bg px-3 py-2 text-sm text-pending-fg" data-testid="chat-refusal">{b.text}</p>
+    case 'counts': return <Counts rows={b.rows} />
+    case 'who': return <div className="flex flex-col gap-2" data-testid="chat-who-all">{b.rows.map((r) => <WhoList key={r.label} row={r} onBack={() => undefined} />)}</div>
+    case 'test': return <p className="flex items-center gap-2 text-xs text-graphite" data-testid="chat-test">{b.line}{b.directional && <span className="rounded-xs border border-mist px-1" data-testid="chat-directional">Directional</span>}</p>
+    case 'chart': return group ? <WhoList row={group} onBack={() => setGroup(null)} /> : <BarChart title={b.title} bars={b.bars} onOpen={setGroup} />
+    case 'concepts': return <ConceptRows rows={b.rows} />
+    case 'themeMap': return <ThemeMapCard map={b.map} studyId={studyId} expanded={expanded} onPin={(t: ThemeBubble) => onPin(t.name, { type: 'lead', text: `${t.name}: ${t.sentence}` })} />
+    case 'clarify': return <div className="flex flex-col gap-2" data-testid="chat-clarify"><p className="text-[15px] text-ink">{b.text}</p><div className="flex flex-wrap gap-1.5">{b.chips.map((c) => <button key={c} type="button" onClick={() => onSend(c)} className="min-h-9 rounded-full border border-mist px-3 text-sm text-ink hover:bg-haze">{c}</button>)}</div></div>
+    case 'notCodedYet': return <p className="text-xs text-graphite" data-testid="chat-uncoded">{b.text}</p>
     case 'noResult':
       return (
         <div className="flex flex-col gap-2" data-testid="chat-noresult">
-          <p className="rounded-sm border border-dashed border-mist-strong px-3 py-2 text-sm text-graphite">{b.text}</p>
-          {b.nearby.length > 0 && <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-graphite">Nearby topics:</span>{b.nearby.map((n) => <button key={n} type="button" onClick={() => onSend(`Why do people say ${n.charAt(0).toLowerCase()}${n.slice(1)}?`)} className="min-h-9 rounded-full border border-mist px-3 text-xs text-ink hover:bg-haze">{n}</button>)}</div>}
+          <p className="text-[15px] text-ink">{b.text}</p>
+          {b.nearby.length > 0 && <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-graphite">Nearby topics:</span>{b.nearby.map((n) => <button key={n} type="button" onClick={() => onSend(`What did people say about ${n.charAt(0).toLowerCase()}${n.slice(1)}?`)} className="min-h-9 rounded-full border border-mist px-3 text-xs text-ink hover:bg-haze">{n}</button>)}</div>}
         </div>
       )
-    case 'followUps': return <div className="flex flex-wrap gap-1.5" data-testid="chat-followups">{b.items.map((i) => <button key={i} type="button" onClick={() => onSend(i)} className="min-h-9 rounded-full border border-mist px-3 text-sm text-ink hover:bg-haze focus-visible:outline-2 focus-visible:outline-iris-600">{i}</button>)}</div>
+    default: return null
   }
 }

@@ -1,25 +1,29 @@
-// The chat engine: every quote is verbatim from the index, every count equals the person table, Fisher's p is exact, no percentages or banned
-// words, excluded sessions never appear, follow-ups reuse the turn before, refusals and no-results are explicit.   node tests/chat-engine.mjs
+// The chat engine: every number in a lead is a table value, every quote is verbatim from the seed, Fisher's p is exact, no percentages or vague
+// quantifiers, excluded sessions never appear, delivery reasons name a measure that fired, follow-ups are contextual and refusals and no-results
+// are explicit.   node tests/chat-engine.mjs
 import { createServer } from 'vite'
 const vite = await createServer({ root: process.cwd(), server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error' })
 const m = (p) => vite.ssrLoadModule(p)
-const kit = await m('/src/mock/codebookKit.ts'), pack = await m('/src/chat/engine/chatPack.ts')
-const eng = await m('/src/chat/engine/answer.ts'), dat = await m('/src/chat/engine/data.ts'), fis = await m('/src/chat/engine/fisher.ts')
+const kit = await m('/src/mock/codebookKit.ts'), pack = await m('/src/chat/engine/chatPack.ts'), cb = await m('/src/state/codebook.ts'), sess = await m('/src/mock/sessions.ts')
+const eng = await m('/src/chat/engine/answer.ts'), dat = await m('/src/chat/engine/data.ts'), fis = await m('/src/chat/engine/fisher.ts'), tm = await m('/src/chat/engine/themeMap.ts'), txt = await m('/src/chat/engine/text.ts'), store = await m('/src/chat/ui/store.ts')
 const failures = []; let n = 0
-const ok = (label, cond, detail) => { n++; if (!cond) failures.push(detail === undefined ? label : `${label} (${typeof detail === 'string' ? detail : JSON.stringify(detail).slice(0, 200)})`) }
+const ok = (label, cond, detail) => { n++; if (!cond) failures.push(detail === undefined ? label : `${label} (${typeof detail === 'string' ? detail : JSON.stringify(detail).slice(0, 220)})`) }
 const S = 'ice-cream-flavours'
 const d = dat.chatDataFor(S)
 const ask = (q, th = {}, study = S) => eng.answer(q, th, study)
 const quotesOf = (r) => r.blocks.filter((b) => b.type === 'quotes').flatMap((b) => b.all)
-const strings = (r) => r.blocks.flatMap((b) => {
-  const s = []; const walk = (v, k) => { if (typeof v === 'string' && k !== 'text-quote') s.push(v); else if (Array.isArray(v)) v.forEach((x) => walk(x)); else if (v && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) { if (b.type === 'quotes' && kk === 'text' && v.participantId) continue; walk(vv, kk) } }
-  walk(b); return s
-})
+const leadOf = (r) => r.blocks.find((b) => b.type === 'lead' || b.type === 'refusal')?.text ?? ''
+const words = (t) => t.trim().split(/\s+/).length
+const sentences = (t) => t.split(/(?<=[.!?])\s+/).filter(Boolean)
+const pairs = (t) => [...t.matchAll(/(\d+) of (?:the )?(\d+)/g)].map((x) => `${x[1]} of ${x[2]}`)
+const prose = (r) => r.blocks.flatMap((b) => ['lead', 'refusal', 'noResult', 'clarify', 'notCodedYet'].includes(b.type) ? [b.text, ...(b.chips ?? []), ...(b.nearby ?? [])] : b.type === 'test' ? [b.line] : b.type === 'followUps' ? b.items : b.type === 'scope' ? [b.text] : b.type === 'counts' || b.type === 'who' ? b.rows.map((x) => x.label) : b.type === 'chart' ? [b.title, ...b.bars.map((x) => x.label)] : [])
 
 // ═══ the person table ═══
-ok('the table has the 20 accepted people and no excluded session', d.people.length === 20 && !d.people.some((p) => ['P-4121', 'P-4122'].includes(p.id)) && d.excluded.join() === 'P-4121,P-4122', d.excluded)
-ok('no quote in the index belongs to an excluded session', !d.quotes.some((q) => ['P-4121', 'P-4122'].includes(q.participantId)))
-ok('the two mock excerpts are flagged uncoded and mock, with people from the table', d.quotes.filter((q) => q.mock).length === 2 && d.quotes.filter((q) => q.mock).every((q) => q.uncoded && q.mock && d.people.some((p) => p.id === q.participantId)))
+ok('the table has the 20 accepted people and no excluded session', d.people.length === 20 && !d.people.some((p) => ['P-4121', 'P-4122'].includes(p.id)) && d.excluded.join() === 'P-4121,P-4122')
+ok('no quote in the index belongs to an excluded session, and the two mock excerpts are flagged', !d.quotes.some((q) => ['P-4121', 'P-4122'].includes(q.participantId)) && d.quotes.filter((q) => q.mock).length === 2 && d.quotes.filter((q) => q.mock).every((q) => q.uncoded))
+ok('group labels come from the shared helper, capitalised: Parents, Adults without children; singular Parent, Adult without children', d.segments.map((g) => g.label).join() === 'Parents,Adults without children' && d.people.find((p) => p.segment === 'Parent').segmentOne === 'Parent' && d.people.find((p) => p.segment === 'Adult').segmentOne === 'Adult without children')
+ok('times are mm:ss with a leading zero', txt.mmss(292) === '04:52' && txt.mmss(5) === '00:05' && txt.mmss(1362) === '22:42')
+ok('pins start empty, and a new chat clears them (no seeded pins)', (() => { store.addPin(S, 'quote', 't', { type: 'lead', text: 'x' }); const had = store.chatOf(S).pins.length === 1; store.newChat(S); return had && store.chatOf(S).pins.length === 0 && store.chatOf('some-new-study').pins.length === 0 })())
 
 // ═══ the demo script ═══
 const r1 = ask('Why do people go back to their usual flavour?')
@@ -31,61 +35,109 @@ const r6 = ask('Should we launch Mango Lassi?')
 const r7 = ask('Only parents', r1.thread)
 const r8 = ask('What did people think of the packaging?')
 const r9 = ask('Did anyone mention the colour?')
-const demo = [r1, r2, r3, r4, r5, r6, r7, r8, r9]
+const r10 = ask('Show the theme map')
+const demo = [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10]
+const idx = new Map(d.quotes.map((q) => [q.id, q]))
+const parents = (c) => d.people.filter((p) => p.segment === 'Parent' && c(p)).length, adults = (c) => d.people.filter((p) => p.segment === 'Adult' && c(p)).length
 
-ok('(1) three quote cards from the matched code', r1.blocks.find((b) => b.type === 'quotes').items.length === 3 && r1.blocks.find((b) => b.type === 'quotes').codes.some((c) => c.name === 'Goes back to the usual flavour'), r1.blocks.map((b) => b.type))
-ok('(2) 5 of 8 parents against 2 of 12 adults without children', (() => { const c = r2.blocks.find((b) => b.type === 'counts'); return c.rows[0].n === 5 && c.rows[0].of === 8 && c.rows[1].n === 2 && c.rows[1].of === 12 && c.rows[0].label === 'parents' && c.rows[1].label === 'adults without children' })())
-const t2 = r2.blocks.find((b) => b.type === 'test')
-ok('(2) Fisher’s two-sided p is the exact hypergeometric value for 5 of 8 against 2 of 12 (4832 of 77520, which is 7852 of 125970)', Math.abs(t2.p - 4832 / 77520) < 1e-12 && Math.abs(t2.p - 7852 / 125970) < 1e-12 && Math.abs(fis.fisherExact(5, 3, 2, 10) - 4832 / 77520) < 1e-12, t2.p)
-ok('(2) the test is in plain words, shows the p, says chance is possible, and is Directional (a group under 10)', t2.lines[0] === 'This gap could be chance at this size.' && t2.lines[1] === "Fisher's exact test, p = 0.06" && t2.directional)
-ok('(3) the chart carries the counts of the question before it, labelled n of N people', (() => { const c = r3.blocks.find((b) => b.type === 'chart'); const q = r2.blocks.find((b) => b.type === 'counts'); return c && JSON.stringify(c.bars) === JSON.stringify(q.rows) && r3.thread.last.intent === 'chart' })())
-ok('(4) said, did and showed for each flavour, from the concept results', (() => { const c = r4.blocks.find((b) => b.type === 'counts').rows; const get = (k) => c.find((r) => r.label.startsWith(k)); return get('Salted Caramel Swirl: said').n === 8 && get('Salted Caramel Swirl: chose').n === 10 && get('Salted Caramel Swirl: warmest').n === 1 && get('Salted Caramel Swirl: warmest').of === 15 && get('Mango Lassi: warmest').n === 9 && get('Mango Lassi: chose').n === 3 && get('Cookie Dough Crunch: chose').n === 7 })())
-ok('(5) delivery counts are Matched, No match and Hesitant, with moments', (() => { const c = r5.blocks.find((b) => b.type === 'counts').rows; return c.map((x) => x.label).join() === 'Matched,No match,Hesitant' && c.reduce((s, x) => s + x.n, 0) === c[0].of && r5.blocks.some((b) => b.type === 'quotes') })())
-ok('(6) a refusal first, then the Mango evidence', r6.blocks.some((b) => b.type === 'refusal') && r6.blocks.some((b) => b.type === 'counts' && b.rows.every((r) => r.label.startsWith('Mango Lassi'))) && r6.blocks.findIndex((b) => b.type === 'refusal') < r6.blocks.findIndex((b) => b.type === 'counts'))
-ok('(7) “Only parents” re-runs the quote finder with the filter, on the same intent', r7.thread.last.intent === 'quotes' && quotesOf(r7).length > 0 && quotesOf(r7).every((q) => q.segment === 'Parent') && quotesOf(r7).every((q) => quotesOf(r1).some((x) => x.id === q.id)))
-ok('(8) packaging: no result, with nearby topics from the codebook', r8.blocks.some((b) => b.type === 'noResult') && !r8.blocks.some((b) => b.type === 'quotes'))
-ok('(9) colour: an uncoded mock moment, marked not coded yet', quotesOf(r9).length === 1 && quotesOf(r9)[0].uncoded && quotesOf(r9)[0].mock && r9.blocks.some((b) => b.type === 'notCodedYet'))
+// (1) a quote answer
+{
+  const lead = leadOf(r1), q = r1.blocks.find((b) => b.type === 'quotes'), code = d.codes.find((c) => c.id === 'ic-stick-usual')
+  ok('(1) the lead states the count and what people said before any quote: 6 of 20 people, coded as the matched code', lead.startsWith(`${code.people} of 20 people said something coded as “Goes back to the usual flavour”.`) && !/match your question best/.test(JSON.stringify(r1.blocks)), lead)
+  ok('(1) the lead is 2 to 4 sentences and at most 70 words, and its split by group equals the table', sentences(lead).length >= 2 && sentences(lead).length <= 4 && words(lead) <= 70 && lead.includes(`${parents((p) => p.codes.includes('ic-stick-usual'))} were parents and ${adults((p) => p.codes.includes('ic-stick-usual'))} were adults without children`), lead)
+  ok('(1) at most 2 quotes inline, one per person, and “More quotes” counts additional PEOPLE', q.items.length === 2 && new Set(q.all.map((x) => x.participantId)).size === q.all.length && q.more === q.all.length - 2 && q.more === new Set(q.all.map((x) => x.participantId)).size - 2, [q.items.length, q.more, q.all.length])
+  ok('(1) the matched code’s supporting quotes come first', q.items.every((x) => x.codeIds.includes('ic-stick-usual')))
+}
+// (2) counts
+{
+  const lead = leadOf(r2), c = r2.blocks.find((b) => b.type === 'counts'), t = r2.blocks.find((b) => b.type === 'test')
+  ok('(2) 5 of 8 parents against 2 of 12 adults without children, from the table', c.rows[0].n === parents((p) => p.said === 'm-concept-c') && c.rows[0].of === 8 && c.rows[1].n === adults((p) => p.said === 'm-concept-c') && c.rows[1].of === 12 && c.rows.map((r) => r.label).join() === 'Parents,Adults without children' && pairs(lead).join() === '5 of 8,2 of 12', lead)
+  ok('(2) the lead carries the test in words', lead.endsWith('The gap could be chance at this size.'))
+  ok('(2) Fisher’s two-sided p is the exact hypergeometric value (4832 of 77520, which is 7852 of 125970)', Math.abs(t.p - 4832 / 77520) < 1e-12 && Math.abs(t.p - 7852 / 125970) < 1e-12 && Math.abs(fis.fisherExact(5, 3, 2, 10) - 4832 / 77520) < 1e-12 && t.line === "Fisher's exact test, p = 0.06", t)
+  ok('(2) Directional appears once, as a flag on the test line, never in a sentence or on the counts', t.directional && !r2.blocks.some((b) => b.type === 'counts' && b.directional) && !JSON.stringify(prose(r2)).includes('Directional'))
+}
+// (3) chart
+{
+  const c = r3.blocks.find((b) => b.type === 'chart'), q = r2.blocks.find((b) => b.type === 'counts')
+  ok('(3) the chart answer is a one-line reply and the chart only: no counts, no test above it', r3.blocks.filter((b) => ['lead', 'chart'].includes(b.type)).length === 2 && !r3.blocks.some((b) => b.type === 'counts' || b.type === 'test') && words(leadOf(r3)) <= 12)
+  ok('(3) sentence-case title, bars carry the same people as the counts, each with its group’s quotes', c.title === 'Picked Cookie Dough Crunch first' && JSON.stringify(c.bars.map((b) => [b.label, b.n, b.of])) === JSON.stringify(q.rows.map((b) => [b.label, b.n, b.of])) && c.bars.every((b) => b.quotes.length === b.n), c.bars.map((b) => b.quotes?.length))
+}
+// (4) concepts
+{
+  const c = r4.blocks.find((b) => b.type === 'concepts').rows
+  const get = (name, k) => c.find((r) => r.name === name).measures.find((x) => x.key === k)
+  ok('(4) said, did and showed for each flavour, with letters, the Match word and the Showed base “of 15 on video”', c.map((r) => r.letter).join() === 'A,B,C' && get('Salted Caramel Swirl', 'said').n === 8 && get('Salted Caramel Swirl', 'did').n === 10 && get('Salted Caramel Swirl', 'showed').n === 1 && get('Mango Lassi', 'showed').n === 9 && get('Mango Lassi', 'showed').basis === 'of 15 on video' && c.find((r) => r.name === 'Cookie Dough Crunch').match === 'Agrees' && c.find((r) => r.name === 'Mango Lassi').match === 'Differs')
+  ok('(4) every measure’s n is the length of its people list', c.every((r) => r.measures.every((x) => x.n === x.who.length)))
+}
+// (5) delivery
+{
+  const lead = leadOf(r5), qs = r5.blocks.find((b) => b.type === 'quotes')
+  ok('(5) the lead says how many raised it, how many matched, and how the rest sounded, with the real numbers', lead === '12 of 14 people who raised “The safe choice wins the shelf” spoke in favour of it. For 10 of the 12, how they sounded matched what they said. 1 sounded flat or tense and 1 hesitated.', lead)
+  const FIRED = /Voice varied|Quieter than usual|Spoke faster|Paused|fillers or restarts|Answered [\d.]+ s after the question\. Usual/
+  ok('(5) every No match and Hesitant reason names a measure that fired, never a normal delay, pause or filler', qs.all.length === 2 && qs.all.every((x) => FIRED.test(x.note) && !/in line with|close to this person|No long pause|no fillers/.test(x.note)), qs.all.map((x) => x.note))
+  ok('(5) across the whole table, no reason for a result that is not Matched prints only normal values', d.people.flatMap((p) => Object.values(p.delivery)).filter((v) => v.fit !== 'Matched').every((v) => !v.reason || (FIRED.test(v.reason) && !/in line with|close to this person|No long pause|no fillers/.test(v.reason))))
+}
+// (6) refusal
+{
+  const lead = leadOf(r6)
+  ok('(6) a calm refusal, then the Mango evidence as prose with real numbers', lead === 'I can’t recommend a decision, but here is what the study found. 9 of 15 people on video had their warmest first reaction at Mango Lassi, 5 of 20 picked it first and 3 of 20 chose it to take home.', lead)
+  ok('(6) one quote and a “Show the quotes” chip', r6.blocks.find((b) => b.type === 'quotes').items.length === 1 && r6.blocks.find((b) => b.type === 'followUps').items.includes('Show the quotes'))
+  ok('(6) “Show the quotes” after it gives quotes', quotesOf(ask('Show the quotes', r6.thread)).length >= 2)
+}
+// (7) to (10)
+ok('(7) “Only parents” re-runs the quote finder on the same intent', r7.thread.last.intent === 'quotes' && quotesOf(r7).length > 0 && quotesOf(r7).every((q) => q.segment === 'Parent') && /of 8 parents/.test(leadOf(r7)), leadOf(r7))
+ok('(8) packaging: a plain no-result with nearby topics', r8.blocks.some((b) => b.type === 'noResult') && !r8.blocks.some((b) => b.type === 'quotes' || b.type === 'lead'))
+ok('(9) colour: an uncoded mock moment, marked not coded yet, with a lead that says no accepted code covers it', quotesOf(r9)[0].uncoded && quotesOf(r9)[0].mock && r9.blocks.some((b) => b.type === 'notCodedYet') && /no accepted code covers/.test(leadOf(r9)))
+{
+  const mp = r10.blocks.find((b) => b.type === 'themeMap').map
+  const said = (t) => cb.themePeople(cb.getCodebook(S), cb.getCodebook(S).themes.find((x) => x.id === t.id), cb.basisOf(sess.STUDY_SEEDS[S].filter((s) => s.variant === 'done' && s.review?.status === 'Accepted').map((s) => ({ id: sess.sessionIdOf(s), participantId: s.participant })))).size
+  ok('(10) theme map: every bubble’s people equals A2’s “Said by”, only accepted themes with 3 or more people appear', mp.bubbles.length === 3 && mp.bubbles.every((b) => b.people.all.n === said(b) && b.people.all.n >= tm.MIN_THEME_PEOPLE) && mp.bubbles.every((b) => d.themes.some((t) => t.id === b.id)), mp.bubbles.map((b) => [b.name, b.people.all.n]))
+  ok('(10) each bubble carries its A2 verdict, the insight sentence verbatim and 2 quotes; segment counts add up', mp.bubbles.every((b) => ['Consistent', 'Mixed', 'Gap'].includes(b.verdict) && b.sentence.length > 20 && b.quotes.length === 2 && b.people.Parent.n + b.people.Adult.n === b.people.all.n) && mp.unthemedCodes === d.unthemedCodes)
+}
 
 // ═══ evidence is exact ═══
-const idx = new Map(d.quotes.map((q) => [q.id, q]))
-for (const [i, r] of demo.entries()) for (const q of quotesOf(r)) ok(`demo ${i + 1}: quote ${q.id} is verbatim from the index, with its own ID, group and time`, (() => { const x = idx.get(q.id); return x && x.text === q.text && x.participantId === q.participantId && x.segmentLabel === q.segmentLabel && x.atSec === q.atSec })())
-// The index is built from the seed, so the words are also checked against the seed's own records, not only against the index.
 const seed = (id) => kit.EXCERPTS[id] ?? pack.CHAT_PACK['ice-cream-flavours'].find((x) => x.id === id)
-for (const [i, r] of demo.entries()) for (const q of quotesOf(r)) ok(`demo ${i + 1}: quote ${q.id} equals the seed record word for word, with its ID and time`, (() => { const x = seed(q.id); return x && x.text === q.text && x.participantId === q.participantId && x.atSec === q.atSec })())
+for (const [i, r] of demo.entries()) for (const q of quotesOf(r)) ok(`demo ${i + 1}: quote ${q.id} is verbatim from the seed, with its own ID and time`, (() => { const x = seed(q.id); return x && x.text === q.text && x.participantId === q.participantId && x.atSec === q.atSec && idx.get(q.id).text === q.text })())
 ok('every quote in the whole index equals its seed record', d.quotes.every((q) => { const x = seed(q.id); return x && x.text === q.text && x.participantId === q.participantId && x.atSec === q.atSec }))
 const personOf = new Map(d.people.map((p) => [p.id, p]))
-ok('every count row equals the person table: n is the length of who, who are real people, and the base is the group asked', demo.flatMap((r) => r.blocks.filter((b) => b.type === 'counts' || b.type === 'chart')).every((b) => (b.rows ?? b.bars).every((row) => row.n === row.who.length && row.who.every((w) => personOf.has(w.id) && personOf.get(w.id).segmentLabel === w.segment) && row.n <= row.of)))
-ok('parents are 8 and adults without children are 12, from the table', d.segments.map((g) => g.n).join() === '8,12')
-ok('counts recomputed from the table: parents who picked Cookie first', d.people.filter((p) => p.segment === 'Parent' && p.said === 'm-concept-c').length === 5 && d.people.filter((p) => p.segment === 'Adult' && p.said === 'm-concept-c').length === 2)
+ok('every count row equals the person table: n is the length of who, who are real people', demo.flatMap((r) => r.blocks.filter((b) => ['counts', 'chart', 'who'].includes(b.type))).every((b) => (b.rows ?? b.bars).every((row) => row.n === row.who.length && row.who.every((w) => personOf.has(w.id)) && row.n <= row.of)))
 
 // ═══ a sweep of 30 questions ═══
-const SWEEP = ['Why do people go back to their usual flavour?', 'How many parents picked Cookie Dough Crunch first?', 'As a chart', 'Said, did and showed for each flavour', 'How did people sound on the safe choice?', 'Should we launch Mango Lassi?', 'Only parents', 'What did people think of the packaging?', 'Did anyone mention the colour?', 'Why do people care about price?', 'How many people said the kids pick the flavour?', 'Compare parents and adults without children on mango', 'What did parents say about the price?', 'How many adults picked Salted Caramel Swirl first?', 'Show me quotes about too much sugar', 'Which flavour is best?', 'Will it sell?', 'Predict sales next year', 'How does this compare to the ice cream industry?', 'hello', 'asdf qwerty', 'What is the weather?', 'Why did people like mango?', 'How many people were on video?', 'Quotes from parents about cookie dough', 'How many people chose Mango Lassi to take home?', 'How many on video had their warmest first reaction at mango?', 'Only on video', 'Chart how many parents and adults picked Cookie Dough Crunch first', 'What would make people try something new?']
+const SWEEP = ['Why do people go back to their usual flavour?', 'How many parents picked Cookie Dough Crunch first?', 'As a chart', 'Said, did and showed for each flavour', 'How did people sound on the safe choice?', 'Should we launch Mango Lassi?', 'Only parents', 'What did people think of the packaging?', 'Did anyone mention the colour?', 'Why do people care about price?', 'How many people said the kids pick the flavour?', 'Compare parents and adults without children on mango', 'What did parents say about the price?', 'How many adults picked Salted Caramel Swirl first?', 'Show me quotes about too much sugar', 'Which flavour is best?', 'Will it sell?', 'Predict sales next year', 'How does this compare to the ice cream industry?', 'hello', 'asdf qwerty', 'What is the weather?', 'Why did people like mango?', 'How many people were on video?', 'Quotes from parents about cookie dough', 'How many people chose Mango Lassi to take home?', 'How many on video had their warmest first reaction at mango?', 'Only on video', 'Chart how many parents and adults picked Cookie Dough Crunch first', 'Show the theme map', 'kids']
 let th = {}; const sweep = []
 for (const q of SWEEP) { const r = ask(q, th); th = r.thread; sweep.push([q, r]) }
-const all = strings
-const BAD = /%|\bfelt\b|emotion score|micro-expression|\bsignals\b|you should|\brecommend\b|\bmost\b/i
-ok('no percent sign, banned word or advice in any answer string across 30 questions (respondent quotes are checked as verbatim instead)', sweep.every(([, r]) => all(r).every((s) => !BAD.test(s))), sweep.flatMap(([q, r]) => all(r).filter((s) => BAD.test(s)).map((s) => `${q}: ${s}`)))
+const BAD = /%|\bfelt\b|emotion score|micro-expression|\bsignals\b|you should|\bmost\b|\b(many|some|few|several|often|mostly)\b/i
+ok('no percent sign, banned word, advice or vague quantifier in any answer text across 30 questions (respondent quotes are verified verbatim instead)', sweep.every(([, r]) => prose(r).every((s) => !BAD.test(s))), sweep.flatMap(([q, r]) => prose(r).filter((s) => BAD.test(s)).map((s) => `${q}: ${s}`)))
+ok('every lead is at most 70 words', sweep.every(([, r]) => words(leadOf(r) || 'x') <= 70), sweep.filter(([, r]) => words(leadOf(r) || 'x') > 70).map(([q]) => q))
+ok('Directional appears at most once per answer, only as a flag, never in a sentence', sweep.every(([, r]) => r.blocks.filter((b) => b.directional).length <= 1 && !prose(r).some((s) => /Directional/.test(s))))
 ok('excluded sessions P-4121 and P-4122 never appear in any answer', !JSON.stringify(sweep.map(([, r]) => r.blocks)).match(/P-412[12]/))
-ok('every non-refusal, non-empty answer carries evidence (quotes, counts or a chart); every other one is an explicit refusal or no-result', sweep.every(([q, r]) => r.blocks.some((b) => ['quotes', 'counts', 'chart'].includes(b.type)) || r.blocks.some((b) => b.type === 'refusal' || b.type === 'noResult')), sweep.filter(([, r]) => !r.blocks.some((b) => ['quotes', 'counts', 'chart', 'refusal', 'noResult'].includes(b.type))).map(([q]) => q))
-ok('recommendation questions are refused, and the refusal is followed by evidence where there is a flavour', ['Which flavour is best?', 'Will it sell?', 'Predict sales next year', 'Should we launch Mango Lassi?'].every((q) => ask(q).blocks.some((b) => b.type === 'refusal')))
-ok('outside-the-study questions are refused with no evidence', (() => { const r = ask('How does this compare to the ice cream industry?'); return r.blocks.some((b) => b.type === 'refusal') && !r.blocks.some((b) => ['quotes', 'counts'].includes(b.type)) })())
-ok('vague or off-topic questions return no result, never an answer from general knowledge', ['hello', 'asdf qwerty', 'What is the weather?', 'What did people think of the packaging?'].every((q) => ask(q).blocks.some((b) => b.type === 'noResult')))
+ok('every answer carries evidence (quotes, counts, a chart, concepts, a map) or is an explicit refusal, clarifying question or no-result', sweep.every(([, r]) => r.blocks.some((b) => ['quotes', 'counts', 'chart', 'concepts', 'themeMap', 'refusal', 'noResult', 'clarify'].includes(b.type))))
+ok('recommendation questions are refused; outside-the-study questions are refused with no evidence', ['Which flavour is best?', 'Will it sell?', 'Predict sales next year', 'Should we launch Mango Lassi?'].every((q) => ask(q).blocks.some((b) => b.type === 'refusal')) && (() => { const r = ask('How does this compare to the ice cream industry?'); return r.blocks.some((b) => b.type === 'refusal') && !r.blocks.some((b) => ['quotes', 'counts'].includes(b.type)) })())
+ok('vague or off-topic questions return no result, never general knowledge', ['hello', 'asdf qwerty', 'What is the weather?', 'What did people think of the packaging?'].every((q) => ask(q).blocks.some((b) => b.type === 'noResult')))
 ok('a chart with nothing to chart says so', ask('As a chart').blocks.some((b) => b.type === 'noResult'))
-ok('every sentence with a number says “n of N”, and every count row is n of N with n no larger than N', sweep.every(([, r]) => r.blocks.filter((b) => b.type === 'text').every((b) => !/\d/.test(b.text) || /\d+ of \d+/.test(b.text))) && sweep.every(([, r]) => r.blocks.filter((b) => b.type === 'counts').every((b) => b.rows.every((x) => Number.isInteger(x.n) && x.n <= x.of))))
-ok('the engine is deterministic: the same question gives the same answer', JSON.stringify(ask('How many parents picked Cookie Dough Crunch first?')) === JSON.stringify(ask('How many parents picked Cookie Dough Crunch first?')))
-ok('the scope line states real numbers: 20 accepted sessions', r2.blocks.find((b) => b.type === 'scope').sessions === 20 && /Searched 20 accepted sessions · matched \d+ accepted codes/.test(r2.blocks.find((b) => b.type === 'scope').text))
-ok('a follow-up that needs a previous turn does not invent one', ask('Only parents').blocks.some((b) => b.type === 'quotes' || b.type === 'noResult'))
+ok('every sentence with a number in a lead says “n of N” or states a split', sweep.every(([, r]) => { const l = leadOf(r); return !/\d/.test(l) || /\d+ of \d+|\d+ (was|were) /.test(l) }))
+ok('the scope line is correct plural: “1 accepted code”, “2 accepted codes”, “20 accepted sessions”', (() => { const a = ask('Why do people go back to their usual flavour?').blocks.find((b) => b.type === 'scope').text, b = ask('How many parents picked Cookie Dough Crunch first?').blocks.find((x) => x.type === 'scope').text; return a === 'Searched 20 accepted sessions · matched 1 accepted code' && b === 'Searched 20 accepted sessions · matched 2 accepted codes' })())
+ok('the engine is deterministic', JSON.stringify(ask('How many parents picked Cookie Dough Crunch first?')) === JSON.stringify(ask('How many parents picked Cookie Dough Crunch first?')))
 
-// ═══ the other study, and the suggestions ═══
+// ═══ clarifying, follow-ups, other study ═══
 {
   const pet = 'pet-food-churn'
-  const sug = eng.suggestionsFor(pet)
-  ok('Pet Food: up to 3 suggestions per group, generated from its own codes and themes', sug.length > 0 && sug.every((g) => g.items.length >= 1 && g.items.length <= 3))
-  const r = ask(sug[0].items[0], {}, pet)
-  ok('Pet Food: a suggested question gets an evidence answer or an explicit result', r.blocks.some((b) => ['quotes', 'counts', 'noResult'].includes(b.type)))
+  const c = ask('price', {}, pet).blocks.find((b) => b.type === 'clarify')
+  ok('a vague topic that sits in 2 or more code groups (price, in Pet Food) returns one short clarifying question with 2 or 3 chips', c && c.chips.length >= 2 && c.chips.length <= 3 && words(c.text) <= 10, c)
+  const k = ask('kids').blocks.find((b) => b.type === 'clarify')
+  ok('and so does “kids” in Ice Cream', k && k.chips.length >= 2 && k.chips.length <= 3, k)
+  ok('a chip from a clarifying question gets an evidence answer', quotesOf(ask(c.chips[0], {}, pet)).length > 0)
+  const starters = new Set(eng.suggestionsFor(S).flatMap((g) => g.items))
+  const follows = (r) => r.blocks.find((b) => b.type === 'followUps')?.items ?? []
+  ok('contextual follow-ups (2 or 3) exist for every intent and are never the starter chips', [r1, r2, r3, r4, r5, r6, r10, ask('Show who', r2.thread)].every((r) => follows(r).length >= 2 && follows(r).length <= 3 && follows(r).every((f) => !starters.has(f))), [r1, r2, r3, r4, r5, r6, r10].map(follows))
+  ok('quote answers offer “Only parents” and “Show as a chart”; counts offer “Show who” and “As a chart”; charts offer “Show the quotes” and “Compare segments”', follows(r1).includes('Only parents') && follows(r1).includes('Show as a chart') && follows(r2).join() === 'Show who,As a chart' && follows(r3).join() === 'Show the quotes,Compare segments')
+  ok('“Show as a chart” after a quote answer charts that code’s people by group', (() => { const r = ask('Show as a chart', r1.thread); const c = r.blocks.find((b) => b.type === 'chart'); return c && c.bars.map((b) => `${b.n} of ${b.of}`).join() === `${parents((p) => p.codes.includes('ic-stick-usual'))} of 8,${adults((p) => p.codes.includes('ic-stick-usual'))} of 12` })())
+  ok('“Show who” lists the people behind the last counts', (() => { const r = ask('Show who', r2.thread); return r.blocks.some((b) => b.type === 'who' && b.rows.every((x) => x.who.length === x.n)) })())
+  const sug = eng.suggestionsFor(pet), r = ask(sug[0].items[0], {}, pet)
+  ok('Pet Food: up to 3 suggestions per group, and a suggested question gets an evidence answer', sug.every((g) => g.items.length >= 1 && g.items.length <= 3) && r.blocks.some((b) => ['quotes', 'counts', 'noResult'].includes(b.type)))
   const pd = dat.chatDataFor(pet)
-  ok('Pet Food: no excluded session is in its table either', pd.people.every((p) => !pd.excluded.includes(p.id)) && pd.quotes.every((q) => !pd.excluded.includes(q.participantId)))
-  ok('Ice Cream suggestions include the six demo questions', (() => { const t = eng.suggestionsFor(S).flatMap((g) => g.items); return ['Why do people go back to their usual flavour?', 'How many parents picked Cookie Dough Crunch first?', 'Said, did and showed for each flavour', 'How did people sound on the safe choice?', 'Should we launch Mango Lassi?'].every((q) => t.includes(q)) })())
+  ok('Pet Food: no excluded session is in its table', pd.people.every((p) => !pd.excluded.includes(p.id)) && pd.quotes.every((q) => !pd.excluded.includes(q.participantId)))
+  ok('Ice Cream starters: four groups, with “Test its limits” holding the launch question and the packaging question', (() => { const g = eng.suggestionsFor(S); return g.map((x) => x.group).join() === 'Find quotes,Count and compare,Show a chart,Test its limits' && g[3].items.join() === 'Should we launch Mango Lassi?,What did people think of the packaging?' })())
 }
 await vite.close()
 console.log(`${n} checks, ${failures.length} failed`)
