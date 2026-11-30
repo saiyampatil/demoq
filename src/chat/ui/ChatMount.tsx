@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
+import { SparkIcon } from '@/components/icons'
 import { hasAnalysis } from '@/mock/studyAnalysis'
 import { ChatDrawer } from './ChatDrawer'
 import { closeSourcesDrawer, watchSourcesDrawer } from './overlay'
@@ -65,7 +66,7 @@ export function ChatMount({ studyId }: { studyId: string }) {
           style={{ bottom: clearance + 24 }}
           className="fixed right-6 z-30 flex size-14 items-center justify-center rounded-full bg-iris-600 text-white shadow-lg hover:bg-iris-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris-600"
         >
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" /></svg>
+          <SparkIcon size={26} />
           {chat.pins.length > 0 && <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-semibold" data-testid="chat-badge">{chat.pins.length}</span>}
         </button>
       )}

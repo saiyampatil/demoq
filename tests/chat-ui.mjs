@@ -21,9 +21,10 @@ try {
   const geo = await q(`(()=>{const l=document.querySelector('[data-testid=chat-launcher]').getBoundingClientRect(); const f=document.querySelector('.sticky.bottom-0').getBoundingClientRect(); const btns=[...document.querySelectorAll('.sticky.bottom-0 button, .sticky.bottom-0 a')].map(x=>x.getBoundingClientRect()); const hit=btns.some(r=>!(l.right<r.left||l.left>r.right||l.bottom<r.top||l.top>r.bottom)); return {size: Math.round(l.width), gap: Math.round(f.top - l.bottom), hit}})()`)
   ok('the launcher is a 56px circle, at least 24px above the sticky footer, and covers none of its buttons', geo.size === 56 && geo.gap >= 24 && !geo.hit, geo)
   await click('[data-testid=chat-launcher]'); await b.sleep(300)
-  ok('it opens a right-hand drawer with an empty state and starter chips', (await count('[data-testid=chat-drawer]')) === 1 && (await count('[data-testid=chat-empty]')) === 1 && (await count('[data-testid=chat-chip]')) >= 7, await count('[data-testid=chat-chip]'))
-  ok('the starters are regrouped: a “Test its limits” group holds the launch and packaging questions', await q(`(()=>{const t=document.querySelector('[data-testid=chat-empty]').innerText; return /TEST ITS LIMITS/i.test(t) && /Should we launch Mango Lassi\\?/.test(t) && /What did people think of the packaging\\?/.test(t)})()`))
-  ok('the header has the prototype pill, the scope line, and no pinned items; the footer is one line', await q(`(()=>{const h=document.querySelector('[data-testid=chat-drawer] header').innerText; const f=document.querySelector('[data-testid=chat-drawer] footer').innerText; return /Prototype · scripted from study data/.test(h) && /20 accepted sessions/.test(h) && /Pinned \\(0\\)/.test(h) && /Answers use only your accepted study data\\./.test(f) && !/Prototype/.test(f)})()`))
+  ok('it opens a right-hand drawer with a greeting and six full-width suggestion cards', (await count('[data-testid=chat-drawer]')) === 1 && (await count('[data-testid=chat-empty]')) === 1 && (await count('[data-testid=chat-chip]')) === 6 && /^Hi, Maya\.\s*What would you like to know about this study\?/.test(await q(`document.querySelector('[data-testid=chat-empty] h3').innerText`)), await count('[data-testid=chat-chip]'))
+  ok('the header is just the sparkle mark and four icon buttons (New chat, Pinned, Expand, Close); there is no title, scope line or pill up there', await q(`(()=>{const h=document.querySelector('[data-testid=chat-header]'); return !!h.querySelector('[data-testid=chat-logo]') && h.querySelectorAll('button').length === 4 && ['New chat','Pinned (0)','Expand','Close chat'].every((l)=>!!h.querySelector('[aria-label="'+l+'"]')) && (() => { const c = h.cloneNode(true); c.querySelectorAll('[role=tooltip]').forEach((t) => t.remove()); return c.textContent.trim() === '' })() && !h.querySelector('h2, [data-testid=chat-proto], [data-testid=chat-header-scope]')})()`))
+  ok('the launch question and the starters carry a sparkle icon, with no group headings', await q(`(()=>{const e=document.querySelector('[data-testid=chat-empty]'); return /Should we launch Mango Lassi\?/.test(e.innerText) && !/FIND QUOTES|COUNT AND COMPARE|TEST ITS LIMITS/i.test(e.innerText) && [...e.querySelectorAll('[data-testid=chat-chip]')].every((c)=>!!c.querySelector('svg'))})()`))
+  ok('the footer is one disclaimer line with the prototype note, and the composer is one rounded box', await q(`(()=>{const f=document.querySelector('[data-testid=chat-drawer] footer'); const p=f.querySelector('p').innerText; return /Answers use only your accepted study data\./.test(p) && /Prototype · scripted from study data/.test(p) && f.querySelectorAll('form').length === 1})()`))
   ok('the drawer is an overlay of about 440px: the page behind did not shift', await q(`(()=>{const d=document.querySelector('[data-testid=chat-drawer]').getBoundingClientRect(); return Math.round(d.width) <= 440 && Math.round(d.width) >= 400 && getComputedStyle(document.querySelector('[data-testid=chat-drawer]')).position==='fixed' && document.documentElement.scrollWidth <= document.documentElement.clientWidth})()`))
   ok('the composer is at least 44px and Send is an icon button', await q(`document.querySelector('[data-testid=chat-input]').getBoundingClientRect().height >= 44 && document.querySelector('[data-testid=chat-send]').getAttribute('aria-label') === 'Send'`))
 
@@ -42,7 +43,7 @@ try {
   ok('chips hide while typing', (await count('[data-testid=chat-followchips]')) === 0)
   await type(''); await b.sleep(150)
   await click('[data-testid=chat-pin]'); await b.sleep(300)
-  ok('Pinned (1) shows after pinning', (await q(`document.querySelector('[data-testid=chat-pinned]').innerText`)) === 'Pinned (1)')
+  ok('Pinned (1) shows after pinning', (await q(`document.querySelector('[data-testid=chat-pinned]').getAttribute('aria-label')`)) === 'Pinned (1)')
 
   // ── counts, then a chart that does not repeat them ──
   await say('How many parents picked Cookie Dough Crunch first?', 2)
@@ -102,7 +103,7 @@ try {
   await b.goto(URL); await b.waitFor('Built on'); await b.sleep(1200)
   await key('/', 'Slash', 191); await b.sleep(400)
   ok('“/” opens the chat, and the thread is still there after a reload', (await count('[data-testid=chat-drawer]')) === 1 && (await count('[data-testid=chat-answer]')) === before)
-  ok('New chat clears the thread and the pins', await (async () => { await click('[data-testid=chat-new]'); await b.sleep(250); return (await count('[data-testid=chat-answer]')) === 0 && (await q(`document.querySelector('[data-testid=chat-pinned]').innerText`)) === 'Pinned (0)' })())
+  ok('New chat clears the thread and the pins', await (async () => { await click('[data-testid=chat-new]'); await b.sleep(250); return (await count('[data-testid=chat-answer]')) === 0 && (await q(`document.querySelector('[data-testid=chat-pinned]').getAttribute('aria-label')`)) === 'Pinned (0)' })())
   await click('[data-testid=chat-expand]'); await b.sleep(200)
   ok('Expand widens the drawer to about 720px', await q(`Math.round(document.querySelector('[data-testid=chat-drawer]').getBoundingClientRect().width) >= 700`))
   await key('Escape', 'Escape', 27); await b.sleep(250)
