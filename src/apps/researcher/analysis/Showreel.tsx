@@ -21,7 +21,7 @@ export function ShowreelPage() {
   const show = useShowreel(studyId)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'showreel' ? 'showreel' : 'themes'
-  const [picked, setPicked] = useState<string>()
+  const [picked, setPicked] = useState<string | undefined>(() => params.get('theme') ?? undefined)
   const [failed, setFailed] = useState(params.get('demo') === 'error')
   const excluded = review.filter((r) => r.status === 'Excluded').length
 

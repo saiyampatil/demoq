@@ -15,7 +15,9 @@ const FOOT_LEFT = 'Labels are the researcher’s accepted codes. Quotes are exac
 const KEY = ['Title = approved theme', 'Bold line = accepted code', 'Italic = exact respondent words']
 const KEY_BAND = 'Shaded sentence = AI summary'
 
-const momentHref = (studyId: string, c: SbClip) => `${studyPath(studyId, { ...screenById.R22, path: screenById.R22.path.replace(':sessionId', c.sessionId) })}?from=storyboard&at=${c.at}`
+/** The screen the storyboard was opened from: Theme videos with that theme selected, or its Showreel tab. */
+const backTo = (studyId: string, mode: 'theme' | 'study', themeId: string) => `${studyPath(studyId, screenById.A3V)}?${mode === 'study' ? 'tab=showreel' : `theme=${encodeURIComponent(themeId)}`}`
+const momentHref = (studyId: string, c: SbClip, back: string) => `${studyPath(studyId, { ...screenById.R22, path: screenById.R22.path.replace(':sessionId', c.sessionId) })}?from=storyboard&at=${c.at}&back=${encodeURIComponent(back)}`
 
 function Foot({ page, pages, band, noKey }: { page: number; pages: number; band?: boolean; noKey?: boolean }) {
   return (
@@ -51,7 +53,7 @@ function ThemePage({ plan, theme, studyId, page }: { plan: SbPlan; theme: SbThem
       <ol className="sb-grid" style={{ ['--sb-cols' as string]: cols, ['--cards' as string]: theme.clips.length }} data-cols={cols} data-rows={rows} data-testid="sb-grid" aria-label="Clips in order">
         {theme.clips.map((c, i) => (
           <li key={c.id} className="sb-cell">
-            <Link to={momentHref(studyId, c)} className="sb-card" style={{ ['--i' as string]: i }} data-testid="sb-card" data-clip={c.id} aria-label={`Open ${c.participantId} at ${mmss(c.at)} in the transcript`}>
+            <Link to={momentHref(studyId, c, backTo(studyId, plan.mode, theme.id))} className="sb-card" style={{ ['--i' as string]: i }} data-testid="sb-card" data-clip={c.id} aria-label={`Open ${c.participantId} at ${mmss(c.at)} in the transcript`}>
               <div className="sb-framewrap">
                 <div className="sb-frame" aria-hidden="true">
                   <span className="sb-badge" data-testid="sb-badge">{c.n}</span>

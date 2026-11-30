@@ -64,9 +64,12 @@ export function SessionReview() {
   // The codebook and Emotion & behaviour open a session with ?from= (and ?at=seconds) so the way back is that screen, not the queue.
   const from = params.get('from')
   const fromBase = from === 'codebook' || from === 'signals'
+  // The Storyboard sends the screen it was opened from as ?back=. Only an app path is followed, never another site.
+  const back = params.get('back')
+  const backTo = from === 'storyboard' && back && back.startsWith('/') && !back.startsWith('//') ? back : undefined
   const crumbs = (
     <>
-      <Breadcrumb parent={fromBase ? { to: studyPath(studyId, from === 'signals' ? screenById.A2 : screenById.A1), label: from === 'signals' ? 'Back to Emotion & behaviour' : 'Back to Codebook' } : { to: studyPath(studyId, screenById.R21), label: 'Review queue' }} current={session ? sessionText(session.participantId, session.sessionNo, session.sessionCount) : sessionId} />
+      <Breadcrumb parent={backTo ? { to: backTo, label: 'Back to Theme videos' } : fromBase ? { to: studyPath(studyId, from === 'signals' ? screenById.A2 : screenById.A1), label: from === 'signals' ? 'Back to Emotion & behaviour' : 'Back to Codebook' } : { to: studyPath(studyId, screenById.R21), label: 'Review queue' }} current={session ? sessionText(session.participantId, session.sessionNo, session.sessionCount) : sessionId} />
       {preview && (
         <div className="mb-4">
           <SampleDataBanner studyId={studyId} />
