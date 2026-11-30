@@ -141,13 +141,13 @@ export function quotesOf(r: Resolved): Excerpt[] {
 export type Quote = { excerpt: Excerpt; codeName: string }
 
 /** Two representative quotes: from the accepted codes with the most people, one person each, the best matches first. */
-export function representativeQuotes(codes: Code[], basis: Basis, count = 2): Quote[] {
+export function representativeQuotes(codes: Code[], basis: Basis, count = 2, eligible: (e: Excerpt) => boolean = () => true): Quote[] {
   const ranked = codes.map((code) => ({ code, people: peopleOf(code, basis).size })).sort((a, b) => b.people - a.people || a.code.name.localeCompare(b.code.name))
   const used = new Set<string>()
   const out: Quote[] = []
   for (const { code } of ranked) {
     const best = liveExcerpts(code, basis)
-      .filter((e) => e.confidence >= WEAK_MATCH && !used.has(e.participantId))
+      .filter((e) => e.confidence >= WEAK_MATCH && !used.has(e.participantId) && eligible(e))
       .sort((a, b) => b.confidence - a.confidence || a.participantId.localeCompare(b.participantId))[0]
     if (!best) continue
     used.add(best.participantId)

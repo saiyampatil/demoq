@@ -51,14 +51,12 @@ function suite(STUDY) {
   const tag = `${T.S.name}`
   T.fresh()
   let report = rp.newReport(STUDY)
-  // A pre-written sentence that breaks a word rule cannot be exported: the validator refuses it (checked below). Ice Cream has none. Pet Food has
-  // one, in its flexibility finding ("...felt like the real cost"), which a3-prose's pre-prose fixture pins, so it is left unapproved here.
+  // No sentence a study's report can print breaks a word or number rule, so a file never meets a refusal at export time (the validator itself is
+  // proved on synthetic bad models below).
   const offenders = T.model(report).blocks.filter((b) => b.lines.some((l) => rr.textProblems(l.text).length || rr.mostProblem(l.text))).map((b) => b.id)
-  ok(`${tag}: report sentences that break a word or number rule: ${offenders.join() || 'none'}`, STUDY === 'ice-cream-flavours' ? offenders.length === 0 : offenders.join() === 'q:q-flex', offenders)
+  ok(`${tag}: no sentence in any block breaks a word or number rule`, offenders.length === 0, offenders)
   const everything = T.model(report).blocks.map((b) => b.id)
-  const refused = rx.validateExport(rx.buildExportModel(T.publish(T.approveAll(rp.newReport(STUDY))).published.at(-1)))
-  ok(`${tag}: a version that includes such a sentence is refused by the validator, naming the rule`, offenders.length === 0 ? refused.length === 0 : refused.some((p) => /felt/.test(p)), refused)
-  const all = everything.filter((id) => !offenders.includes(id))
+  const all = everything
   report = T.approveAll(report, all)
   const published = T.publish(report)
   const v = published.published.at(-1)
@@ -74,8 +72,37 @@ function suite(STUDY) {
   ok(`${tag}: each guide-question block keeps its strength (Strong, Thin or Unanswered, on n of N) and up to 2 representative quotes`, qs.length >= 5 && qs.every((b) => b.strength && ['Strong', 'Thin', 'Unanswered'].includes(b.strength.label) && b.strength.n <= b.strength.of && (b.quotes ?? []).length <= 2), qs.map((b) => b.strength))
   const seedQ = T.seedQuotes()
   const allQuotes = [...v.blocks.flatMap((b) => b.quotes ?? []), ...v.blocks.flatMap((b) => Object.values(b.sources).flatMap((s) => s.quotes))]
-  ok(`${tag}: no quote that would break a word rule is printed: it is left out, never changed`, allQuotes.every((q) => rr.isPrintable(q.text)) && (STUDY === 'ice-cream-flavours' || (seedQ.has(norm('We kept running out on a Sunday night, so having it just show up felt like a fix.')) && !JSON.stringify(v).includes('felt like a fix'))))
+  ok(`${tag}: no quote that would break a word rule is printed: it is left out, never changed`, allQuotes.every((q) => rr.isPrintable(q.text)))
+  const hasFelt = [...T.seedQuotes()].some((q) => !rr.isPrintable(q))
+  ok(`${tag}: ${hasFelt ? 'the seed has a quote that breaks a word rule ("felt like a fix"), and it is in no file' : 'the seed has no quote that breaks a word rule'}`, STUDY === 'ice-cream-flavours' ? !hasFelt : hasFelt && !JSON.stringify(v).includes('felt like a fix'))
   ok(`${tag}: every quote kept is a seed quote, word for word`, allQuotes.length > 10 && allQuotes.every((q) => seedQ.has(norm(q.text))), allQuotes.filter((q) => !seedQ.has(norm(q.text))).map((q) => q.text))
+  // The pick: the first three quotes a file may print, from every candidate of the same source (not the drawer's first three, minus the bad ones).
+  const D = cb.getCodebook(STUDY)
+  const lineOf = new Map(T.model(report).blocks.flatMap((bl) => bl.lines.map((l) => [l.id, l])))
+  let lines = 0, replaced = 0
+  const wrong = []
+  for (const bl of v.blocks) for (const l of bl.lines) {
+    const cands = rsrc.candidatesOf(lineOf.get(l.id).source, D, T.basis)
+    const want = cands.filter((q) => rr.isPrintable(q.text)).slice(0, 3).map((q) => `${q.sessionId}|${q.atSec}|${q.text}`)
+    const got = bl.sources[l.id].quotes.map((q) => `${q.sessionId}|${q.atSec}|${q.text}`)
+    lines++
+    if (want.join('\n') !== got.join('\n')) wrong.push(l.id)
+    if (cands.slice(0, 3).some((q) => !rr.isPrintable(q.text)) && want.length === 3) replaced++
+  }
+  ok(`${tag}: every sentence keeps the first three quotes a file may print from all of its source's candidates, and fewer only when no more exist`, lines > 20 && wrong.length === 0, wrong)
+  ok(`${tag}: ${STUDY === 'ice-cream-flavours' ? 'nothing needed replacing' : 'a sentence whose first three included the bad quote still shows three, the bad one replaced by the next'}`, STUDY === 'ice-cream-flavours' ? replaced === 0 : replaced >= 1, replaced)
+  const qOrig = T.model(report).blocks.filter((bl) => bl.kind === 'question')
+  ok(`${tag}: a question's quotes are the block's own picks, and any that cannot be printed are replaced from the same codes so it keeps its count when a clean one exists`, qOrig.every((bl) => { const pub = v.blocks.find((x) => x.id === bl.id); const o = bl.quotes.map((id) => cb.excerpt(id).text); return (pub.quotes ?? []).length === o.length && (pub.quotes ?? []).every((q) => rr.isPrintable(q.text)) && (o.every(rr.isPrintable) ? pub.quotes.map((q) => q.text).join() === o.join() : true) }), qOrig.map((bl) => [bl.id, bl.quotes.length]))
+  // The picker itself, proved on a case the seed may not have: the best quote of a code is made ineligible and the next one of the same code stands in.
+  const multi = D.codes.find((c) => c.status === 'Accepted' && new Set(cb.liveExcerpts(c, T.basis).filter((e) => e.confidence >= 0.5).map((e) => e.participantId)).size >= 2)
+  const first = rl.representativeQuotes([multi], T.basis, 1)[0]
+  const next = rl.representativeQuotes([multi], T.basis, 1, (e) => e.id !== first.excerpt.id)[0]
+  ok(`${tag}: with the best quote of a code ruled out, the next best of the same code takes its place`, first && next && next.excerpt.id !== first.excerpt.id && cb.liveExcerpts(multi, T.basis).some((e) => e.id === next.excerpt.id), [first?.excerpt.id, next?.excerpt.id])
+  // Every seed quote of an accepted code is either printable or in no file.
+  const model0 = rx.buildExportModel(v)
+  const unprintable = D.codes.filter((c) => c.status === 'Accepted').flatMap((c) => cb.liveExcerpts(c, T.basis)).filter((e) => !rr.isPrintable(e.text)).map((e) => e.text)
+  ok(`${tag}: no seed quote of an accepted code that fails the rules is in the model, and the model still validates`, unprintable.every((t) => !textOf(model0).includes(t)) && rx.validateExport(model0).length === 0, unprintable)
+
   const concepts = v.blocks.find((b) => b.kind === 'concepts')
   if (concepts) {
     const rows = cn.conceptRows(cb.getCodebook(STUDY), T.basis).rows
@@ -94,6 +121,9 @@ function suite(STUDY) {
   ok(`${tag}: the model is built from the published version alone: same blocks, same sentences, same words`, model.blockIds.join() === all.join() && [model.exec, model.concepts, ...model.questions, model.sounded, model.tensions, model.thin].filter(Boolean).flatMap((x) => x.sentences).length === v.blocks.reduce((s, b) => s + b.lines.length, 0))
   ok(`${tag}: sentences keep the published wording exactly`, v.blocks.every((b) => { const sec = b.kind === 'exec' ? model.exec : b.kind === 'concepts' ? model.concepts : b.kind === 'question' ? model.questions.find((q) => 'q:' + q.id === b.id) : b.kind === 'sounded' ? model.sounded : b.kind === 'tensions' ? model.tensions : model.thin; return sec.sentences.map((s) => s.text).join('|') === b.lines.map((l) => l.text).join('|') }))
   ok(`${tag}: sources are numbered in reading order from 1 with no gaps, and sentences with the same sources share a number`, model.refs.every((r, i) => r.ref === i + 1) && new Set(model.refs.map((r) => JSON.stringify(r.source))).size === model.refs.length)
+  const blocksOf = [model.exec, model.concepts, ...model.questions, model.sounded, model.tensions, model.thin].filter(Boolean)
+  ok(`${tag}: each block lists its distinct sources once (its quiet source line), never one number per sentence`, blocksOf.every((x) => new Set(x.refs).size === x.refs.length && x.refs.every((r) => model.refs.some((y) => y.ref === r)) && x.refs.join() === [...new Set(x.sentences.map((s) => s.ref))].join()) && blocksOf.some((x) => x.sentences.length > x.refs.length), blocksOf.map((x) => [x.sentences.length, x.refs.length]))
+  ok(`${tag}: the sources table lists each source once`, new Set(model.refs.map((r) => JSON.stringify(r.source))).size === model.refs.length)
   ok(`${tag}: guide questions keep the guide's own numbers, in guide order (a question left out leaves a gap, never a renumbering)`, model.questions.every((q, i) => q.number === T.model(report).blocks.find((b) => b.id === 'q:' + q.id).number && (i === 0 || q.number > model.questions[i - 1].number)), model.questions.map((q) => q.number))
   ok(`${tag}: the validator passes the real model`, rx.validateExport(model).length === 0, rx.validateExport(model))
   ok(`${tag}: no percent sign and no banned word in anything the model would print`, !/%|percent/i.test(textOf(model)) && !rx.BANNED.some((b) => b.test(textOf(model))))

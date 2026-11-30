@@ -75,7 +75,7 @@ export const FINDING_DRAFTS: Record<string, SeedSentence[]> = {
   'q-flex': [
     {
       id: 'q-flex-1',
-      template: '{n:c-flex-first} of {of:c-flex-first} people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away felt like the real cost.',
+      template: '{n:c-flex-first} of {of:c-flex-first} people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away was the real cost.',
       cites: [c('c-flex-first')],
     },
     {

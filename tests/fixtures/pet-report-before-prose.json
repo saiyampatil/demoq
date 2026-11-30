@@ -416,7 +416,7 @@
   "lines": [
    {
     "id": "q-flex-1",
-    "text": "7 of 20 people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away felt like the real cost.",
+    "text": "7 of 20 people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away was the real cost.",
     "parts": [
      {
       "t": "fig",
@@ -424,7 +424,7 @@
      },
      {
       "t": "text",
-      "v": " people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away felt like the real cost."
+      "v": " people said flexibility matters more than price. They would pay a bit more to control deliveries, and throwing food away was the real cost."
      }
     ],
     "tag": "Analysis",

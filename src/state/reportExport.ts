@@ -15,10 +15,12 @@ export type ExSentence = {
   part?: string
   /** A group under 10 people, as A2 says. */
   directional?: boolean
-  /** The shared source number. Sentences with the same sources share a number. */
+  /** The source number, for the sources table and for checks. A file prints the block's `refs` once, never this on every sentence. */
   ref: number
 }
-export type ExQuestion = { id: string; number: number; title: string; kicker?: string; strength?: PublishedBlock['strength']; flag?: string; sentences: ExSentence[]; quotes: PubQuote[] }
+/** What a block says and where from. `refs` are the block's distinct source numbers, in order: the one quiet source line under the block. */
+export type ExBlock = { sentences: ExSentence[]; refs: number[] }
+export type ExQuestion = ExBlock & { id: string; number: number; title: string; kicker?: string; strength?: PublishedBlock['strength']; flag?: string; quotes: PubQuote[] }
 export type ExRef = { ref: number; source: PubSource }
 export type ExportModel = {
   version: number
@@ -27,13 +29,13 @@ export type ExportModel = {
   /** Who approved the blocks, in the order they first appear. */
   acceptedBy: string[]
   header: PubFacts
-  exec?: { sentences: ExSentence[]; prose: boolean; draft: 'ai' | 'mine' }
-  concepts?: { sentences: ExSentence[]; rows: PubConcept[]; footnote?: string }
+  exec?: ExBlock & { prose: boolean; draft: 'ai' | 'mine' }
+  concepts?: ExBlock & { rows: PubConcept[]; footnote?: string }
   questions: ExQuestion[]
-  sounded?: { sentences: ExSentence[]; themes: PubTheme[] }
-  tensions?: { sentences: ExSentence[] }
-  thin?: { sentences: ExSentence[] }
-  /** Every source, numbered in reading order. */
+  sounded?: ExBlock & { themes: PubTheme[] }
+  tensions?: ExBlock
+  thin?: ExBlock
+  /** Every source, listed once, numbered in reading order. */
   refs: ExRef[]
   /** The IDs of the blocks the version holds, in order. */
   blockIds: string[]
@@ -67,12 +69,13 @@ export function buildExportModel(v: PublishedVersion): ExportModel {
     blockIds: v.blocks.map((b) => b.id),
   }
   for (const b of v.blocks) {
-    if (b.kind === 'exec') m.exec = { sentences: sentences(b), prose: !!b.prose, draft: b.draft ?? 'ai' }
-    else if (b.kind === 'concepts') m.concepts = { sentences: sentences(b), rows: b.concepts ?? [], footnote: b.footnote }
-    else if (b.kind === 'question') m.questions.push({ id: b.id.replace(/^q:/, ''), number: b.number ?? m.questions.length + 1, title: b.title, kicker: b.kicker, strength: b.strength, flag: b.flag, sentences: sentences(b), quotes: b.quotes ?? [] })
-    else if (b.kind === 'sounded') m.sounded = { sentences: sentences(b), themes: b.themes ?? [] }
-    else if (b.kind === 'tensions') m.tensions = { sentences: sentences(b) }
-    else if (b.kind === 'thin') m.thin = { sentences: sentences(b) }
+    const blk = (): ExBlock => { const ss = sentences(b); return { sentences: ss, refs: [...new Set(ss.map((x) => x.ref))] } }
+    if (b.kind === 'exec') m.exec = { ...blk(), prose: !!b.prose, draft: b.draft ?? 'ai' }
+    else if (b.kind === 'concepts') m.concepts = { ...blk(), rows: b.concepts ?? [], footnote: b.footnote }
+    else if (b.kind === 'question') m.questions.push({ ...blk(), id: b.id.replace(/^q:/, ''), number: b.number ?? m.questions.length + 1, title: b.title, kicker: b.kicker, strength: b.strength, flag: b.flag, quotes: b.quotes ?? [] })
+    else if (b.kind === 'sounded') m.sounded = { ...blk(), themes: b.themes ?? [] }
+    else if (b.kind === 'tensions') m.tensions = blk()
+    else if (b.kind === 'thin') m.thin = blk()
   }
   return m
 }

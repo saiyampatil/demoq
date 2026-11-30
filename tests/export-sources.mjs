@@ -44,12 +44,15 @@ async function suite(STUDY, name) {
       const want = blk.sources[line.id].quotes
       compared++
       if (want.length) withQuotes++
-      ok(`${name}: ${blk.id}: “${line.text.slice(0, 40)}…”: the drawer's quotes are the published sources, in order`, rows.map(key).join('\n') === want.map(key).join('\n'), { drawer: rows.map(key), published: want.map(key) })
+      // The drawer's printable quotes lead the published ones, in order. A file may add the next quotes of the same source when the drawer showed fewer than three.
+      ok(`${name}: ${blk.id}: “${line.text.slice(0, 40)}…”: the drawer's quotes are the published sources, in order`, want.slice(0, rows.length).map(key).join('\n') === rows.map(key).join('\n') && (rows.length < 3 || want.length === rows.length), { drawer: rows.map(key), published: want.map(key) })
     }
     await b.evaluate(`document.querySelector('[data-testid=drawer-close]')?.click(); true`)
     if (blk.kind === 'question') {
       const rows = (await b.evaluate(ROWS(`[data-block="${blk.id}"] [data-testid=quotes]`))) ?? []
-      ok(`${name}: ${blk.id}: the block's quotes are the published quotes, in order`, rows.filter((r) => r.printable).map(key).join('\n') === (blk.quotes ?? []).map(key).join('\n'), { block: rows.map(key), published: (blk.quotes ?? []).map(key) })
+      // Every quote the block shows that a file may print is in the published quotes; a quote that may not be printed is replaced from the same codes, so the count holds.
+      const pub = (blk.quotes ?? []).map(key)
+      ok(`${name}: ${blk.id}: the block's printable quotes are all published, and the published count is the block's`, rows.filter((r) => r.printable).every((r) => pub.includes(key(r))) && pub.length === rows.length, { block: rows.map(key), published: pub })
     }
   }
   ok(`${name}: sentences were compared, and many have quotes behind them`, compared >= 15 && withQuotes >= 8, { compared, withQuotes })

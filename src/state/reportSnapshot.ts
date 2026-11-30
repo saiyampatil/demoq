@@ -1,12 +1,13 @@
 // What a published version keeps beyond the sentences, so a Memo or a PowerPoint can be built from the published version alone (state/reportExport.ts)
 // and can never disagree with what was approved. Only Approved blocks are read, and only from accepted sessions. Pure: no React, no storage.
-import { excerpt, type Basis, type CodebookDoc } from './codebook'
+import type { Basis, CodebookDoc } from './codebook'
 import { clipsOf, conceptRows } from './concepts'
 import type { PubConcept, PubTheme, SnapshotExtras } from './report'
 import type { Block } from './reportBlocks'
 import type { ReportInputs } from './reportInputs'
-import { numbersOf } from './reportLogic'
-import { printable, quoteOf, sourcesOf } from './reportSources'
+import { isPrintable } from './reportExportRules'
+import { numbersOf, representativeQuotes } from './reportLogic'
+import { quoteOf, sourcesOf } from './reportSources'
 
 /** The words the A2 face chip uses for how sure a reading is (a2/ui.tsx confidenceWord). tests/export-model.mjs checks the two agree. */
 export const confidenceWord = (c: number) => (c >= 0.8 ? 'High' : c >= 0.6 ? 'Medium' : 'Low')
@@ -21,7 +22,11 @@ export function snapshotExtras(a: { doc: CodebookDoc; basis: Basis; inputs: Repo
     if (b.status !== 'Approved') continue
     const sources = Object.fromEntries(b.lines.map((l) => [l.id, sourcesOf(l, ctx)]))
     const out: SnapshotExtras['byBlock'][string] = { sources }
-    if (b.kind === 'question' && b.quotes?.length) out.quotes = printable(b.quotes.map((id) => quoteOf(excerpt(id))))
+    if (b.kind === 'question') {
+      // The block's own picks, with any that a file may not print replaced by the next best quote of the same codes.
+      const codes = doc.codes.filter((c) => c.questionId === b.id.slice(2) && c.status === 'Accepted')
+      out.quotes = representativeQuotes(codes, basis, b.quotes?.length ?? 0, (e) => isPrintable(e.text)).map((x) => quoteOf(x.excerpt))
+    }
     if (b.kind === 'concepts') {
       const rows = conceptRows(doc, basis)
       const ids = b.lines.flatMap((l) => (l.source.type === 'concept' ? [l.source.id] : []))

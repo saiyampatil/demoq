@@ -28,34 +28,35 @@ export const printable = (qs: PubQuote[]) => qs.filter((q) => isPrintable(q.text
 
 export const quoteOf = (q: { text: string; participantId: string; sessionId: string; atSec: number }): PubQuote => ({ text: q.text, participantId: q.participantId, segment: segmentName(q.participantId), sessionId: q.sessionId, atSec: q.atSec })
 
-/** The quotes and the label behind one sentence. A sentence with no quotes (the brief, the set-up, the Researcher's own words) keeps its label. */
+/**
+ * The quotes and the label behind one sentence. A sentence with no quotes (the brief, the set-up, the Researcher's own words) keeps its label.
+ * The drawer shows the first three quotes. A file shows the first three that it may print: a respondent's words are never edited, so one that would break
+ * a word rule is skipped and the next of the same source takes its place. A sentence shows fewer than three only when no more can be printed.
+ */
 export function sourcesOf(line: Pick<Line, 'source'>, ctx: { doc: CodebookDoc; basis: Basis }): PubSource {
   const s = line.source
-  const label = SOURCE_LABEL[s.type]
-  const { doc, basis } = ctx
-  return { label, quotes: printable(quotesBehind(s, doc, basis)) }
+  return { label: SOURCE_LABEL[s.type], quotes: printable(candidatesOf(s, ctx.doc, ctx.basis)).slice(0, SOURCE_QUOTES) }
 }
 
-/** The quotes the Sources drawer lists for a source: up to three, in its order, before any are left out for a word rule. */
-export function quotesBehind(s: Line['source'], doc: CodebookDoc, basis: Basis): PubQuote[] {
+/** Every quote that could stand behind a source, best first, in the order the drawer lists them. */
+export function candidatesOf(s: Line['source'], doc: CodebookDoc, basis: Basis): PubQuote[] {
   if (s.type === 'theme') {
     const t = themeSignals(doc, basis).find((x) => x.id === s.id)
-    const reads = (t?.reads ?? []).filter((r) => r.fit)
-    return reads.slice(0, SOURCE_QUOTES).flatMap((r) => (r.point?.excerpt?.text ? [quoteOf({ text: r.point.excerpt.text, participantId: r.participantId, sessionId: r.point.sessionId ?? '', atSec: r.point.atSec ?? 0 })] : []))
+    return (t?.reads ?? []).filter((r) => r.fit).flatMap((r) => (r.point?.excerpt?.text ? [quoteOf({ text: r.point.excerpt.text, participantId: r.participantId, sessionId: r.point.sessionId ?? '', atSec: r.point.atSec ?? 0 })] : []))
   }
   if (s.type === 'concept') {
     const rows = conceptRows(doc, basis)
     const def = rows?.defs.find((d) => d.id === s.id)
     const code = def ? doc.codes.find((x) => x.id === def.codeId) : undefined
-    return (code ? liveExcerpts(code, basis) : []).slice(0, SOURCE_QUOTES).map(quoteOf)
+    return (code ? liveExcerpts(code, basis) : []).map(quoteOf)
   }
   if (s.type === 'tension') {
     const t = tensionsOf(doc, basis).find((x) => x.id === s.id)
-    return (t?.clips ?? []).filter((x) => x.quote).slice(0, SOURCE_QUOTES).map((x) => quoteOf({ text: x.quote!, participantId: x.participantId, sessionId: x.sessionId, atSec: x.atSec }))
+    return (t?.clips ?? []).filter((x) => x.quote).map((x) => quoteOf({ text: x.quote!, participantId: x.participantId, sessionId: x.sessionId, atSec: x.atSec }))
   }
   if (s.type === 'question') {
     const codes = doc.codes.filter((x) => (s.codeIds ?? []).includes(x.id))
-    return codes.flatMap((code) => liveExcerpts(code, basis)).slice(0, SOURCE_QUOTES).map(quoteOf)
+    return codes.flatMap((code) => liveExcerpts(code, basis)).map(quoteOf)
   }
   return []
 }
