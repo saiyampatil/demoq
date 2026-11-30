@@ -22,6 +22,7 @@ import { checkInvariants } from '@/state/invariants'
 import { resumeStep, useAnalysisSteps } from '@/state/analysisProgress'
 import { landingStep, stepInfo, type StepInfo } from '@/state/workflow'
 import { useSessionsDoc } from './useStudySessions'
+import { ChatMount } from '@/chat'
 
 /** Which researcher screen the current URL is on, if any. */
 function matchScreen(studyId: string, pathname: string): Screen | undefined {
@@ -166,6 +167,7 @@ export function StudyWorkspace() {
           </div>
         </main>
       </div>
+      <ChatMount studyId={study.id} />
     </div>
   )
 }
