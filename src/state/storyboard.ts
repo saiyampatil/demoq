@@ -57,6 +57,9 @@ export type SbPlan = {
 export const SUMMARY_NOTE = 'Summary not shown: out of date'
 export const NO_DEFAULT_NOTE = 'Not printed: no default video version'
 
+/** The day the file is made, in the researcher's own time zone: 2026-11-30. */
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 /** Columns for a theme's cards: 3 for up to 6 clips, 4 for 7 or 8. */
 export const columnsFor = (clips: number) => (clips <= 6 ? 3 : 4)
 
@@ -102,7 +105,7 @@ export function storyboardPlan(input: { mode: 'theme' | 'study'; themeId?: strin
     ...(mode === 'study' ? themes.filter((t) => !show.leftOut.includes(t.id) && !out.some((o) => o.id === t.id)).map((t) => `${t.name} · ${NO_DEFAULT_NOTE}`) : []),
   ]
   const cover = mode === 'study'
-  return { mode, studyName: input.studyName, client: input.client, date: (input.date ?? new Date()).toISOString().slice(0, 10), themes: out, notes, cover, pages: (cover ? 1 : 0) + out.length + (notes.length ? 1 : 0) }
+  return { mode, studyName: input.studyName, client: input.client, date: localDay(input.date ?? new Date()), themes: out, notes, cover, pages: (cover ? 1 : 0) + out.length + (notes.length ? 1 : 0) }
 }
 
 /** "1 min 12 s". Always minutes and seconds. */
