@@ -43,6 +43,12 @@ export const segmentWord = (participantId: string): string => {
   return (c.first.key === m.key ? c.first : c.second).one
 }
 
+/** A participant's own segment as the study names it, singular and capitalised: "Parent", "Adult without children". Empty if unknown. */
+export const segmentName = (participantId: string): string => {
+  const w = segmentWord(participantId)
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : ''
+}
+
 const analysed: string[] = []
 /** A study with a Results Analysis registers its ID once, from its codebook file. */
 export function registerAnalysis(studyId: string) {

@@ -1,0 +1,136 @@
+/* Storyboard export. One A4 landscape page per theme. Everything is scoped to .sb-* and to body.sb-open, so the global print rules
+   in styles/index.css (the moderator brief) are not touched. Colours and fonts are the app's tokens. */
+
+/* A named page: size and margin apply only to storyboard pages, whatever the global @page says. */
+@page storyboard {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+.sb-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-haze);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.sb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-mist);
+}
+.sb-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 24px 0 48px;
+}
+.sb-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+/* The sheet is a real A4 landscape page (297 x 210 mm) with the 10 mm print margin as padding; on screen it is scaled to fit. */
+.sb-sheet {
+  box-sizing: border-box;
+  width: 297mm;
+  height: 210mm;
+  padding: 10mm;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(30 29 43 / 0.12), 0 8px 24px rgb(30 29 43 / 0.08);
+  border-radius: 2px;
+  flex: none;
+  page: storyboard;
+}
+/* The printable area: 277 x 189 mm (one mm of slack so a page never spills onto a second sheet). */
+.sb-page {
+  width: 277mm;
+  height: 189mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+
+.sb-head { display: flex; align-items: flex-start; gap: 6mm; }
+.sb-head-main { flex: 1; min-width: 0; }
+.sb-kicker { font-size: 7.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-graphite); font-weight: 600; }
+.sb-title { margin: 1mm 0 0; font-size: 20pt; line-height: 1.15; font-weight: 650; color: var(--color-ink); }
+.sb-meta { margin: 1.2mm 0 0; font-size: 9pt; color: var(--color-graphite); }
+.sb-pill { flex: none; margin-top: 1mm; padding: 0.8mm 3mm; border-radius: 999px; background: var(--color-iris-100); color: var(--color-iris-800); font-size: 8pt; font-weight: 600; }
+.sb-band { display: flex; align-items: center; gap: 3mm; margin-top: 3.5mm; padding: 2.2mm 3.5mm; border-radius: 2mm; background: var(--color-iris-50); border: 0.25mm solid var(--color-iris-100); font-size: 10pt; line-height: 1.35; color: var(--color-ink); }
+.sb-band .sb-ai { flex: none; }
+
+.sb-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--sb-cols), minmax(0, 1fr)); column-gap: var(--sb-gap); row-gap: 5mm; align-content: start; margin-top: 4.5mm; --sb-gap: 11mm; --sb-pad: 2.4mm; }
+.sb-grid[data-cols='4'] { --sb-gap: 9mm; }
+.sb-cell { position: relative; min-width: 0; }
+.sb-card { display: flex; flex-direction: column; gap: 1.8mm; height: 100%; box-sizing: border-box; padding: var(--sb-pad); border: 0.25mm solid var(--color-mist); border-radius: 2.5mm; background: #fff; color: inherit; text-decoration: none; break-inside: avoid; page-break-inside: avoid; }
+.sb-framewrap { position: relative; }
+.sb-frame { position: relative; aspect-ratio: 16 / 9; width: var(--sb-frame-w, 100%); margin-inline: auto; border-radius: 1.6mm; background: linear-gradient(135deg, var(--color-haze), var(--color-mist)); display: grid; place-items: center; }
+/* 4 to 6 clips on two rows of three: a slightly narrower frame so both rows fit the page. */
+.sb-grid[data-rows='2'][data-cols='3'] { --sb-frame-w: 84%; }
+.sb-badge { position: absolute; top: 1.6mm; left: 1.6mm; min-width: 5.4mm; height: 5.4mm; padding: 0 1.2mm; box-sizing: border-box; display: grid; place-items: center; border-radius: 999px; background: var(--color-ink); color: #fff; font-size: 7.5pt; font-weight: 650; }
+.sb-play { width: 9mm; height: 9mm; border-radius: 999px; display: grid; place-items: center; background: var(--color-iris-500); opacity: 0.8; transition: opacity 160ms ease, transform 160ms ease, background-color 160ms ease; }
+.sb-play::after { content: ''; margin-left: 0.9mm; border-style: solid; border-width: 2.1mm 0 2.1mm 3.4mm; border-color: transparent transparent transparent #fff; }
+.sb-label { margin: 0; font-size: 9.5pt; font-weight: 700; line-height: 1.25; color: var(--color-ink); }
+.sb-quote { margin: 0; padding-left: 2.6mm; border-left: 0.6mm solid var(--color-iris-300); font-family: var(--font-quote); font-style: italic; font-size: 9.5pt; line-height: 1.35; color: var(--color-ink); }
+.sb-by { margin: auto 0 0; font-size: 7.5pt; color: var(--color-graphite); }
+
+/* A thin arrow in the gap, level with the middle of the frame. It is drawn: the line grows, the head fades in. */
+.sb-arrow { position: absolute; top: 50%; left: calc(100% + var(--sb-pad)); width: calc(var(--sb-gap) - var(--sb-pad) * 2 - 0.4mm); height: 0; margin-left: 0.4mm; pointer-events: none; }
+.sb-arrow::before { content: ''; position: absolute; left: 0; right: 0; top: 0; border-top: 0.3mm solid var(--color-iris-300); transform-origin: left center; }
+.sb-arrow::after { content: ''; position: absolute; right: 0; top: -1mm; width: 1.7mm; height: 2mm; background: var(--color-iris-300); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
+.sb-foot { margin-top: auto; padding-top: 2.5mm; border-top: 0.25mm solid var(--color-mist); }
+.sb-key { margin: 0; font-size: 7pt; color: var(--color-graphite); }
+.sb-foot-row { display: flex; justify-content: space-between; gap: 6mm; margin-top: 1mm; font-size: 7.5pt; color: var(--color-graphite); }
+
+.sb-cover-body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.sb-cover h1 { margin: 2mm 0 0; font-size: 30pt; line-height: 1.1; font-weight: 650; }
+.sb-cover .sb-meta { font-size: 11pt; }
+.sb-list { margin: 8mm 0 0; padding: 0; list-style: none; border-top: 0.25mm solid var(--color-mist); }
+.sb-list li { display: flex; gap: 4mm; align-items: baseline; padding: 2.4mm 0; border-bottom: 0.25mm solid var(--color-mist); font-size: 11pt; }
+.sb-list .sb-n { color: var(--color-graphite); font-size: 9pt; }
+.sb-list .sb-grow { flex: 1; font-weight: 600; }
+.sb-notes { margin: 5mm 0 0; padding-left: 5mm; font-size: 11pt; color: var(--color-ink); }
+.sb-notes li { margin: 2mm 0; }
+
+/* ── Motion (screen only): cards rise and fade in on a 40 ms stagger, the arrows draw after, a card lifts on hover. ── */
+@media screen {
+  .sb-card { opacity: 0; animation: sb-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i) * 40ms); transition: transform 160ms ease, box-shadow 160ms ease; }
+  .sb-arrow::before { animation: sb-draw 260ms ease-out both; animation-delay: calc(var(--cards) * 40ms + 200ms + var(--i) * 40ms); }
+  .sb-arrow::after { opacity: 0; animation: sb-fade 160ms ease-out both; animation-delay: calc(var(--cards) * 40ms + 400ms + var(--i) * 40ms); }
+  .sb-card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgb(91 69 217 / 0.16); border-color: var(--color-iris-300); }
+  .sb-card:hover .sb-play { opacity: 1; background: var(--color-iris-600); transform: scale(1.08); }
+  .sb-card:focus-visible { outline: 2px solid var(--color-iris-600); outline-offset: 2px; }
+}
+@keyframes sb-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sb-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sb-card, .sb-arrow::before, .sb-arrow::after { animation: none !important; opacity: 1 !important; transform: none !important; transition: none !important; }
+  .sb-card:hover, .sb-card:hover .sb-play { transform: none !important; }
+}
+
+/* ── Print: only the storyboard. The app is taken out of the layout (so no blank sheets), pages break after each theme. ── */
+@media print {
+  body.sb-open { background: #fff !important; }
+  body.sb-open #root { display: none !important; }
+  .sb-root, .sb-root * { visibility: visible; }
+  .sb-root { position: static; display: block; background: #fff; }
+  .sb-toolbar { display: none !important; }
+  .sb-scroll { overflow: visible; padding: 0; }
+  .sb-stack { display: block; }
+  .sb-sheet { width: 277mm; height: 189mm; padding: 0; margin: 0; box-shadow: none; border-radius: 0; break-after: page; page-break-after: always; zoom: 1 !important; }
+  .sb-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .sb-card, .sb-arrow::before, .sb-arrow::after { animation: none !important; opacity: 1 !important; transform: none !important; transition: none !important; }
+}

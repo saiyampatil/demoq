@@ -30,7 +30,8 @@ import {
   type ShowreelDoc,
 } from '@/state/showreel'
 import type { CodebookDoc, Basis } from '@/state/codebook'
-import { EmbedBox, ExportMenu, PrintStoryboard, useMockExport } from './Export'
+import { EmbedBox, ExportMenu, useMockExport } from './Export'
+import { StoryboardPreview } from '../storyboard/Storyboard'
 import { ReelPlayer, type Item } from './ReelPlayer'
 
 export type ThemeData = { id: string; name: string; n: number; of: number; clips: Clip[]; byId: Map<string, Clip> }
@@ -50,7 +51,7 @@ export function exportReason(d: ShowreelDoc, t: ThemeData): string | undefined {
   return undefined
 }
 
-export function ThemeVideos({ studyId, doc, basis, show, themes, selectedId, onSelect }: { studyId: string; doc: CodebookDoc; basis: Basis; show: ShowreelDoc; themes: ThemeData[]; selectedId: string; onSelect: (id: string) => void }) {
+export function ThemeVideos({ studyId, studyName, client, doc, basis, show, themes, selectedId, onSelect }: { studyId: string; studyName: string; client: string; doc: CodebookDoc; basis: Basis; show: ShowreelDoc; themes: ThemeData[]; selectedId: string; onSelect: (id: string) => void }) {
   const toast = useToast()
   const mock = useMockExport()
   const t = themes.find((x) => x.id === selectedId) ?? themes[0]
@@ -60,6 +61,7 @@ export function ThemeVideos({ studyId, doc, basis, show, themes, selectedId, onS
   const [regen, setRegen] = useState(false)
   const [instruction, setInstruction] = useState('')
   const [embed, setEmbed] = useState<string | null>(null)
+  const [storyboard, setStoryboard] = useState(false)
   const [dragFrom, setDragFrom] = useState<number | null>(null)
 
   const versions = t ? versionsOf(show, t.id) : []
@@ -69,6 +71,7 @@ export function ThemeVideos({ studyId, doc, basis, show, themes, selectedId, onS
     setPicker(null)
     setRegen(false)
     setEmbed(null)
+    setStoryboard(false)
   }, [selectedId])
   useEffect(() => {
     if (version && versionId !== version.id) setVersionId(version.id)
@@ -77,12 +80,10 @@ export function ThemeVideos({ studyId, doc, basis, show, themes, selectedId, onS
   const chosen = useMemo(() => (t ? clipsOfVersion(version, t.byId) : []), [t, version])
   const seconds = totalSeconds(chosen)
   const isDefault = !!version && show.themes[t.id]?.defaultId === version.id
-  const dflt = t ? defaultOf(show, t.id) : undefined
   const edit = (fn: (d: ShowreelDoc) => ShowreelDoc) => updateShowreel(studyId, fn)
 
   const items: Item[] = preview ? [{ kind: 'clip', clip: preview }] : chosen.map((clip) => ({ kind: 'clip', clip }))
   const exportReasonNow = t ? exportReason(show, t) : 'No theme.'
-  const storyboardClips = t ? clipsOfVersion(dflt, t.byId) : []
 
   if (!t) return <p className="text-sm text-graphite">No accepted themes yet.</p>
 
@@ -193,7 +194,7 @@ export function ThemeVideos({ studyId, doc, basis, show, themes, selectedId, onS
                     toast('Link copied (mock)')
                   },
                 },
-                { key: 'storyboard', label: 'Storyboard with quotes', reason: exportReasonNow, run: () => window.print() },
+                { key: 'storyboard', label: 'Storyboard with quotes', reason: exportReasonNow, run: () => setStoryboard(true) },
               ]}
             />
           </div>
@@ -304,7 +305,7 @@ export function ThemeVideos({ studyId, doc, basis, show, themes, selectedId, onS
 
       </div>
 
-      <PrintStoryboard title={`${t.name}: storyboard`} themes={[{ name: t.name, clips: storyboardClips }]} />
+      {storyboard && <StoryboardPreview mode="theme" themeId={t.id} studyId={studyId} studyName={studyName} client={client} doc={doc} basis={basis} show={show} themes={themes} onClose={() => setStoryboard(false)} />}
 
       <Picker
         open={!!picker}

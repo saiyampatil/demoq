@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/Button'
 import { useToast } from '@/components/Toast'
-import { mmss } from '@/state/reportLogic'
-import type { Clip } from '@/mock/showreel'
-import { clipLength } from '@/mock/showreel'
 
 export type ExportItem = { key: string; label: string; /** Why it can't be used right now, or undefined. */ reason?: string; run: () => void }
 
@@ -58,30 +55,6 @@ export function EmbedBox({ url, onClose }: { url: string; onClose: () => void })
         </button>
       </div>
     </div>
-  )
-}
-
-export type StoryboardTheme = { name: string; clips: Clip[] }
-
-/** Shown only when printing: black on white, theme headings, clips in order with participant, time and quote. No buttons. */
-export function PrintStoryboard({ title, themes }: { title: string; themes: StoryboardTheme[] }) {
-  return (
-    <section id="storyboard-print" data-testid="storyboard-print" className="hidden bg-white text-black print:block">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      {themes.map((t) => (
-        <div key={t.name} className="mt-4" style={{ breakInside: 'avoid' }}>
-          <h2 className="text-lg font-semibold">{t.name}</h2>
-          <ol className="mt-1 list-decimal pl-5">
-            {t.clips.map((c) => (
-              <li key={c.id} className="py-1" style={{ breakInside: 'avoid' }}>
-                <span className="font-medium">{c.participantId}</span> · {mmss(c.start)} · {clipLength(c)} s{c.mode === 'audio-only' ? ' · audio only' : ''}
-                <br />“{c.quote}”
-              </li>
-            ))}
-          </ol>
-        </div>
-      ))}
-    </section>
   )
 }
 

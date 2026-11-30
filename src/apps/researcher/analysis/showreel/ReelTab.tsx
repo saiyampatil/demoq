@@ -3,16 +3,19 @@ import { useToast } from '@/components/Toast'
 import { clipLength } from '@/mock/showreel'
 import { mmss, plural } from '@/state/reportLogic'
 import { clipsOfVersion, defaultOf, moveTheme, orderedThemes, reelSections, toggleLeftOut, totalSeconds, updateShowreel, type ShowreelDoc } from '@/state/showreel'
-import { EmbedBox, ExportMenu, PrintStoryboard, useMockExport } from './Export'
+import { EmbedBox, ExportMenu, useMockExport } from './Export'
+import { StoryboardPreview } from '../storyboard/Storyboard'
+import type { Basis, CodebookDoc } from '@/state/codebook'
 import { ReelPlayer, type Item } from './ReelPlayer'
 import type { ThemeData } from './ThemeVideos'
 
 
 /** Every accepted theme with a Default version, in the Researcher's order, one after another. Default versions only. */
-export function ReelTab({ studyId, show, themes }: { studyId: string; show: ShowreelDoc; themes: ThemeData[] }) {
+export function ReelTab({ studyId, studyName, client, doc, basis, show, themes }: { studyId: string; studyName: string; client: string; doc: CodebookDoc; basis: Basis; show: ShowreelDoc; themes: ThemeData[] }) {
   const toast = useToast()
   const mock = useMockExport()
   const [embed, setEmbed] = useState<string | null>(null)
+  const [storyboard, setStoryboard] = useState(false)
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const ids = themes.map((t) => t.id)
   const order = orderedThemes(show, ids)
@@ -86,7 +89,7 @@ export function ReelTab({ studyId, show, themes }: { studyId: string; show: Show
                   toast('Link copied (mock)')
                 },
               },
-              { key: 'reel-storyboard', label: 'Storyboard with quotes', reason, run: () => window.print() },
+              { key: 'reel-storyboard', label: 'Storyboard with quotes', reason, run: () => setStoryboard(true) },
             ]}
           />
         </div>
@@ -124,7 +127,7 @@ export function ReelTab({ studyId, show, themes }: { studyId: string; show: Show
         </section>
       </div>
 
-      <PrintStoryboard title="Showreel: storyboard" themes={sections.map((s) => ({ name: s.theme.name, clips: s.clips }))} />
+      {storyboard && <StoryboardPreview mode="study" studyId={studyId} studyName={studyName} client={client} doc={doc} basis={basis} show={show} themes={themes} onClose={() => setStoryboard(false)} />}
     </div>
   )
 }

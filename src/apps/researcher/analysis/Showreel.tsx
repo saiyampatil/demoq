@@ -107,9 +107,9 @@ export function ShowreelPage() {
           <EmptyState title="No accepted themes yet" description="Build themes from accepted codes in the codebook. Each one gets a video here." action={<Button to={studyPath(studyId, screenById.A1)}>Go to the codebook</Button>} />
         </div>
       ) : tab === 'themes' ? (
-        <ThemeVideos studyId={studyId} doc={doc} basis={basis} show={show} themes={themes} selectedId={selectedId!} onSelect={setPicked} />
+        <ThemeVideos studyId={studyId} studyName={study.name} client={study.client} doc={doc} basis={basis} show={show} themes={themes} selectedId={selectedId!} onSelect={setPicked} />
       ) : (
-        <ReelTab studyId={studyId} show={show} themes={themes} />
+        <ReelTab studyId={studyId} studyName={study.name} client={study.client} doc={doc} basis={basis} show={show} themes={themes} />
       )}
     </div>
   )
