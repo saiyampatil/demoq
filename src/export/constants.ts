@@ -4,8 +4,8 @@
 
 /** The memo's page, in twentieths of a point. A4 portrait. For US Letter: { width: 12240, height: 15840 }. */
 export const PAGE_SIZE = { width: 11906, height: 16838 }
-/** Margins, in the same unit: 20 mm. */
-export const PAGE_MARGIN = 1134
+/** Margins, in the same unit: 18 mm. */
+export const PAGE_MARGIN = 1020
 
 export const FONT_BODY = 'Calibri'
 export const FONT_QUOTE = 'Georgia'

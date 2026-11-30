@@ -4,6 +4,7 @@ import { Banner } from '@/components/Banner'
 import { Button } from '@/components/Button'
 import { cn } from '@/components/cn'
 import { Modal } from '@/components/Modal'
+import { ExportsDialog } from './a3/ExportsDialog'
 import { EmptyState, LoadingState } from '@/components/States'
 import { Tooltip } from '@/components/Tooltip'
 import { useToast } from '@/components/Toast'
@@ -357,7 +358,7 @@ export function Report() {
       >
         <p className="text-sm text-graphite">{c.approved} approved {c.approved === 1 ? 'block' : 'blocks'} go into this version{c.leftOut ? `; ${c.leftOut} left out stay out` : ''}.</p>
       </Modal>
-      <Modal open={exportsOpen} onClose={() => setExportsOpen(false)} title="Exports" description="The report as a file for the client is built in a later step." footer={<Button onClick={() => setExportsOpen(false)}>Close</Button>} />
+      <ExportsDialog open={exportsOpen} onClose={() => setExportsOpen(false)} studyId={studyId} report={report} changes={changes} />
     </div>
   )
 }
