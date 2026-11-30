@@ -25,14 +25,19 @@ const NAME = 'Ice Cream Flavour Concept Test'
 const URL = `/researcher/studies/${STUDY}/analysis/report?fixture=a2-accepted`
 
 /** Clicks Download on the memo row and returns the file Chrome saved: its name and its text (paragraphs). */
-async function download() {
+async function download(button = 'export-memo', ext = '.docx') {
   for (const f of readdirSync(dl)) rmSync(join(dl, f))
-  await click('[data-testid=export-memo]')
+  await click(`[data-testid=${button}]`)
   let name
-  for (let i = 0; i < 60 && !name; i++) { await b.sleep(250); name = readdirSync(dl).find((f) => f.endsWith('.docx')) }
-  if (!name) throw new Error('no memo was downloaded')
+  for (let i = 0; i < 60 && !name; i++) { await b.sleep(250); name = readdirSync(dl).find((f) => f.endsWith(ext)) }
+  if (!name) throw new Error(`no ${ext} file was downloaded`)
   await b.sleep(300)
   const z = unzipSync(new Uint8Array(readFileSync(join(dl, name))))
+  if (ext === '.pptx') {
+    const slides = Object.keys(z).filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k))
+    const body = norm(slides.map((k) => [...strFromU8(z[k]).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((x) => unesc(x[1])).join('\n')).join('\n'))
+    return { name, slides: slides.length, body, z }
+  }
   const doc = strFromU8(z['word/document.xml'])
   const paras = [...doc.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, '').matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map((p) => unesc([...p[0].matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((x) => x[1]).join('')))
   return { name, paras, body: norm(paras.join('\n')), z }
@@ -61,13 +66,18 @@ try {
   await click('[data-testid=publish]'); await click('[data-testid=publish-confirm]'); await b.sleep(700)
   await openDialog()
   ok('after Publish the memo row says "From published v1" and is enabled, with no reason and no change note', /From published v1/.test(await text('[data-testid=detail-memo]')) && !(await b.evaluate(`document.querySelector('[data-testid=export-memo]').disabled`)) && (await text('[data-testid=reason-memo]')) === null && !(await b.evaluate(`!!document.querySelector('[data-testid=exports-changed]')`)))
-  ok('the PowerPoint is still disabled (built in the next step) and says so', (await b.evaluate(`document.querySelector('[data-testid=export-pptx]').disabled`)) && (await text('[data-testid=reason-pptx]')) === 'Built in the next step.')
+  ok('the PowerPoint row is enabled too, says "From published v1" and how many slides it has', !(await b.evaluate(`document.querySelector('[data-testid=export-pptx]').disabled`)) && /^From published v1 · \d+ slides$/.test((await text('[data-testid=detail-pptx]')) ?? ''), await text('[data-testid=detail-pptx]'))
+  const slidesSaid = Number((await text('[data-testid=detail-pptx]')).match(/(\d+) slides/)[1])
+  const d1 = await download('export-pptx', '.pptx')
+  ok(`the deck is named "{study} - deck - v1 - {date}.pptx": ${d1.name}`, d1.name === `${NAME} - deck - v1 - ${isoLocal}.pptx`, d1.name)
+  ok('the deck has the number of slides the dialog promised', d1.slides === slidesSaid, { file: d1.slides, said: slidesSaid })
 
   // ═══ the download ═══
   const m1 = await download()
   ok(`the file is named "{study} - memo - v1 - {date}.docx": ${m1.name}`, m1.name === `${NAME} - memo - v1 - ${isoLocal}.docx`, m1.name)
   const snap = await b.evaluate(`JSON.parse(localStorage.getItem('pulseai-qual:report'))[${q(STUDY)}].published.at(-1)`)
   ok('the file is the published version: every published sentence is in it, word for word', snap.blocks.flatMap((x) => x.lines.map((l) => norm(l.text))).every((t) => m1.body.includes(t)))
+  ok('the deck is the published version too: every published sentence is on a slide, word for word', snap.blocks.flatMap((x) => x.lines.map((l) => norm(l.text))).every((t) => d1.body.includes(t)))
   await closeDialog()
 
   // The memo says what the Report screen says: every sentence on the screen, and every figure.

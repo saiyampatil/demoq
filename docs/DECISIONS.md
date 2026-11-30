@@ -704,3 +704,11 @@ Researched other audio and transcript tools (`docs/AUDIO_SUMMARY_RESEARCH.md`) a
 - **A respondent's quote that would break a word rule is skipped, never edited**; the next quote of the same source takes its place.
 - **Rows that are not from a published version** (the Excel codebook, the Storyboard and Showreel) say so and link to their own screens.
 
+## Exports: the PowerPoint (.pptx)
+
+- **16:9, written from the same export model as the memo** (`export/deckPlan.ts` plans the slides, `export/deck.ts` draws them with pptxgenjs, loaded when a deck is made). A slide exists only if its block was approved and published. No pictures anywhere; charts are native and editable (right-click, Edit Data) and carry alt text.
+- **Slides, in order:** title; who we spoke to (the study's own counts, not AI text); executive summary (split evenly over as many slides as its words need, a part that runs on says "continued", never "1 of 2", which would read as a count of people); concept results (clustered column chart of people: said first, chose to take home, warmest first reaction on video; a table of "n of N"; one "reads as" line per concept, cue first; the accepted concept lines); findings by guide question (up to three columns, each with ALL of its question's approved sentences, shared out evenly); how people sounded (bar chart of people for each theme, labelled "n of N", and the accepted insights); in their words (the first quote of each guide question that has one, three to a slide, Georgia italic, grey attribution); tensions (Directional tag where A2 says so, with its one-line meaning); where the evidence is thin; Sources (every source once, with its session IDs and times).
+- **Sources:** a short source line in each slide's footer (the numbers of its sources); the speaker notes carry the slide's full sentences, every source (label, person, mm:ss, session) and "AI-generated, accepted by {name}, version {n}."
+- **Limits are fixed numbers** (words for an executive summary slide and for a findings column, bullets for a text slide, rows for a Sources slide), so no text box is over-full by design. Nothing can be measured without PowerPoint; see open question #315.
+- **The memo prints two quotes to a question, the deck one**, because a slide holds three and the deck would otherwise need a slide for every question.
+
