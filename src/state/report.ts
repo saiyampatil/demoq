@@ -12,9 +12,10 @@ export const REPORT_STORAGE_KEY = 'pulseai-qual:report'
 /**
  * Bump when the stored shape changes. A report saved with an older shape is replaced by an empty one. Version 4 replaced sentence-level
  * approvals with block-level ones. Version 5 compares an approval with the facts a block stands on, not its wording, so approvals saved before it
- * (which carry no fact values) are discarded.
+ * (which carry no fact values) are discarded. Version 6 widens a published version so Memo and PowerPoint exports can be built from it alone: quotes with
+ * person, segment, session and time, strength, concept data, theme chart data, header facts and each sentence's sources.
  */
-const SCHEMA = 5
+const SCHEMA = 6
 /** A saved report is only usable if it has the current shape. */
 export const isCurrentReport = (d: ReportDoc | undefined): d is ReportDoc => !!d && d.schema === SCHEMA
 
@@ -50,9 +51,65 @@ export type BlockDecision = {
 
 export type LogEntry = { id: string; at: string; by: string; action: string; blockId: string; detail?: string }
 
+/** A respondent's exact words, with who said it, to which group they belong, in which session and how far in. */
+export type PubQuote = { text: string; participantId: string; segment: string; sessionId: string; atSec: number }
+/** Where a sentence comes from: a label, and the quotes behind it (none for the brief, the set-up or the Researcher's own words). */
+export type PubSource = { label: string; quotes: PubQuote[] }
+/** One concept's results for the chart and table, and the faces read at its reveal (the cue first). Concepts only. */
+export type PubConcept = {
+  id: string
+  name: string
+  saw: number
+  said?: { n: number; of: number }
+  did?: { n: number; of: number }
+  showed: { n: number; of: number; greyed: boolean }
+  faces: { participantId: string; sessionId: string; atSec: number; cue: string; label: string; confidence: string }[]
+}
+/** A theme with an accepted insight, for the theme chart: people who said it, of the people asked. */
+export type PubTheme = { id: string; name: string; n: number; of: number }
+/** The block kinds the report has. Kept here so a published version does not depend on reportBlocks. */
+export type PubKind = 'exec' | 'concepts' | 'question' | 'sounded' | 'tensions' | 'thin'
 /** A frozen copy of the Approved blocks as they were published. Never changes after it is written. */
-export type PublishedBlock = { id: string; title: string; kicker?: string; number?: number; fingerprint: string; footnote?: string; lines: Line[] }
-export type PublishedVersion = { version: number; at: string; by: string; blocks: PublishedBlock[]; /** The Researcher's own words, written by them. */ implications?: string }
+export type PublishedBlock = {
+  id: string
+  kind: PubKind
+  title: string
+  kicker?: string
+  number?: number
+  fingerprint: string
+  footnote?: string
+  lines: Line[]
+  /** The paragraph form (Ice Cream), and which draft the summary is. */
+  prose?: boolean
+  draft?: 'ai' | 'mine'
+  /** Guide questions: how firm the finding is, and on how many people; the one line when it is Thin or Unanswered. */
+  strength?: { label: 'Strong' | 'Thin' | 'Unanswered'; n: number; of: number; notAsked: number }
+  flag?: string
+  /** Guide questions: the representative quotes. */
+  quotes?: PubQuote[]
+  /** Concept results and the theme chart. */
+  concepts?: PubConcept[]
+  themes?: PubTheme[]
+  /** By line ID. */
+  sources: Record<string, PubSource>
+  /** Who approved the block. */
+  approvedBy?: string
+}
+/** What a file says about the study, fixed at the moment of publishing. */
+export type PubFacts = {
+  studyName: string
+  client: string
+  release: string
+  people: number
+  /** The two groups in reading order: "8 parents". */
+  segments: { noun: string; n: number }[]
+  /** Sessions left out in Review. A number only: who they were is never kept. */
+  excluded: number
+  mode: 'ai' | 'human'
+  /** The people in accepted sessions, so a file can be checked for anyone else. */
+  acceptedPeople: string[]
+}
+export type PublishedVersion = { version: number; at: string; by: string; blocks: PublishedBlock[]; facts?: PubFacts; /** The Researcher's own words, written by them. Never put in a file. */ implications?: string }
 
 /** The executive summary has two drafts: the AI's, and the Researcher's own (which starts empty). */
 export type ExecDraft = { active: 'ai' | 'mine'; mine: Partial<Record<PartKey, string>>; implications: string }
@@ -196,17 +253,40 @@ export const setNote = (d: ReportDoc, blockId: string, text: string): ReportDoc 
 
 // ─── publish ────────────────────────────────────────────────────────────────
 
-type PublishBlock = Omit<BlockRef, 'lines'> & { title: string; kicker?: string; number?: number; footnote?: string; lines: Line[]; status: BlockStatus }
+type PublishBlock = Omit<BlockRef, 'lines'> & { kind: PubKind; title: string; kicker?: string; number?: number; footnote?: string; lines: Line[]; status: BlockStatus; prose?: boolean; draft?: 'ai' | 'mine'; strength?: PublishedBlock['strength']; flag?: string; decision?: { by: string } }
+/** What a file needs that a block does not carry: worked out from the codebook at the moment of publishing (state/reportSnapshot.ts). */
+export type SnapshotExtras = { facts: PubFacts; byBlock: Record<string, Pick<PublishedBlock, 'quotes' | 'concepts' | 'themes' | 'sources'>> }
 
 /** Freeze the Approved blocks exactly as shown. Nothing is sent. A published version never changes. */
-export function publishReport(d: ReportDoc, blocks: PublishBlock[], { by }: Who): ReportDoc {
+export function publishReport(d: ReportDoc, blocks: PublishBlock[], { by }: Who, extras?: SnapshotExtras): ReportDoc {
   const version = nextVersion(d)
   const snap: PublishedVersion = {
     version,
     at: now(),
     by,
     implications: execOf(d).implications.trim() || undefined,
-    blocks: blocks.filter((b) => b.status === 'Approved').map((b) => ({ id: b.id, title: b.title, kicker: b.kicker, number: b.number, fingerprint: b.fingerprint, footnote: b.footnote, lines: b.lines.map((l) => ({ ...l })) })),
+    facts: extras?.facts,
+    blocks: blocks
+      .filter((b) => b.status === 'Approved')
+      .map((b) => ({
+        id: b.id,
+        kind: b.kind,
+        title: b.title,
+        kicker: b.kicker,
+        number: b.number,
+        fingerprint: b.fingerprint,
+        footnote: b.footnote,
+        lines: b.lines.map((l) => ({ ...l })),
+        prose: b.prose,
+        draft: b.draft,
+        strength: b.strength,
+        flag: b.flag,
+        quotes: extras?.byBlock[b.id]?.quotes,
+        concepts: extras?.byBlock[b.id]?.concepts,
+        themes: extras?.byBlock[b.id]?.themes,
+        sources: extras?.byBlock[b.id]?.sources ?? {},
+        approvedBy: b.decision?.by,
+      })),
   }
   return { ...d, published: [...d.published, snap], log: logged(d, by, `Published version ${version}`, 'report') }
 }

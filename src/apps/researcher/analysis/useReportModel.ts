@@ -5,6 +5,7 @@ import { approveBlock, ensureReport, isCurrentReport, leaveOutBlock, publishRepo
 import type { PartKey } from '@/state/reportLines'
 import { reportModel, type Block } from '@/state/reportBlocks'
 import { reportInputs } from '@/state/reportInputs'
+import { snapshotExtras } from '@/state/reportSnapshot'
 import { applyA2Accepted, FIXTURE_PARAM, FIXTURE_VALUE } from '@/state/reportFixture'
 import { useAnalysis } from './useAnalysis'
 
@@ -60,7 +61,12 @@ export function useReportModel() {
       mine: (part: PartKey, text: string) => updateReport(a.studyId, (d) => setMinePart(d, part, text)),
       implications: (text: string) => updateReport(a.studyId, (d) => setImplications(d, text)),
       note: (blockId: string, text: string) => updateReport(a.studyId, (d) => setNote(d, blockId, text)),
-      publish: () => model && updateReport(a.studyId, (d) => publishReport(d, model.blocks, { by })),
+      publish: () => {
+        if (!model || !a.doc || !a.study) return
+        // What the files need is worked out here, once, and frozen with the version.
+        const extras = snapshotExtras({ doc: a.doc, basis: a.basis, inputs, blocks: model.blocks, study: { name: a.study.name, client: a.study.client, release: a.study.releaseVersion ?? '' } })
+        updateReport(a.studyId, (d) => publishReport(d, model.blocks, { by }, extras))
+      },
     }),
     [a.studyId, by, report, model],
   )
