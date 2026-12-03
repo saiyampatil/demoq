@@ -104,7 +104,7 @@ registerReportPack({
   // `covers` tags by question; a test checks they agree.
   decision: 'which of three new tub ice cream flavours to pick first for a spring launch',
   primaryObjective: 'o3',
-  questionObjective: { 'iq-habit': 'o1', 'iq-choose': 'o1', 'iq-pick': 'o3', 'iq-stop': 'o4', 'iq-price': 'o4', 'iq-when': 'o5', 'iq-change': 'o3' },
+  questionObjective: { 'iq-habit': 'o1', 'iq-choose': 'o1', 'iq-pick': 'o3', 'iq-stop': 'o4', 'iq-price': 'o4', 'iq-when': 'o5', 'iq-tub': 'o6', 'iq-change': 'o3' },
   pickQuestion: 'iq-pick',
   prose: true,
   regenerateExample: 'More from parents, or Shorter',

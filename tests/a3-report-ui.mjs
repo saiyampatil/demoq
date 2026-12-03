@@ -49,7 +49,7 @@ try {
   ok('scroll-spy follows the scroll', (await q(`document.querySelector('[data-rail][aria-current=location]')?.dataset.rail`)) === 'q:iq-change')
 
   // ── footer and Publish ──
-  ok('the footer says “Back to Emotion & behaviour” and “n of N blocks approved”', await q(`document.body.innerText.includes('Back to Emotion & behaviour') && /\\d+ of 12 blocks approved/.test(document.querySelector('[data-testid=report-status]').innerText)`))
+  ok('the footer says “Back to Emotion & behaviour” and “n of N blocks approved”', await q(`document.body.innerText.includes('Back to Emotion & behaviour') && /\\d+ of 13 blocks approved/.test(document.querySelector('[data-testid=report-status]').innerText)`))
   ok('Publish is disabled while blocks are undecided, and the tooltip names what is left', await q(`document.querySelector('[data-testid=publish]').disabled`))
   await click('[data-block=exec] [data-testid=restore]')
   for (let i = 0; i < 14; i++) { if (!(await click('[data-testid=approve]'))) break; await b.sleep(120) }

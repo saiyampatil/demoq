@@ -6,7 +6,7 @@ import { mmss } from '@/state/reportExportFormat'
 import type { ExBlock, ExportModel, ExQuestion, ExSentence } from '@/state/reportExport'
 
 /** About three pages on A4 at 10 pt. What counts: the title block, headings, sentences, quote words, the concept table and the face lines. Small print does not: quote attributions, the quiet source lines, the Sources table, footnotes, header and footer. */
-export const MEMO_WORD_BUDGET = 1350
+export const MEMO_WORD_BUDGET = 1500
 export const MAX_QUOTES_PER_QUESTION = 2
 
 export type Run = { text: string; bold?: boolean; italic?: boolean; grey?: boolean; small?: boolean; foot?: number }

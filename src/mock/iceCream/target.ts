@@ -167,4 +167,31 @@ export const ICE_READINGS: Record<string, IceReading> = {
   'P-4115:m-concept-c': { label: 'Delight', intensity: 'Medium', confidence: 0.84, cue: 'Sat forward with a big smile', onsetSec: 0.7 },
 }
 
+/**
+ * The first reaction to the tub design photo (an image, shown after the choosing questions), for the 15 people on video. Set by hand so the story is plain:
+ * nine looked pleased by it (Delight or Interest at 0.6 or more) and nine of the twelve who said they liked it are among them. The audio-only people have
+ * no face reading, as everywhere else. Each starts when that person's face first moved at the three flavours, so it is read before they speak.
+ */
+export const ICE_IMAGE_ID = 'm-image-tub'
+const IMAGE_FACES: Record<string, Omit<IceReading, 'onsetSec'>> = {
+  'P-4101': { label: 'Delight', intensity: 'Medium', confidence: 0.84, cue: 'Smile as the photo came up' },
+  'P-4102': { label: 'Interest', intensity: 'Medium', confidence: 0.8, cue: 'Eyebrows lifted and a closer look' },
+  'P-4103': { label: 'Delight', intensity: 'Medium', confidence: 0.78, cue: 'Eyes brightened and a quick smile' },
+  'P-4104': { label: 'Interest', intensity: 'Low', confidence: 0.72, cue: 'Steady look and a small nod' },
+  'P-4105': { label: 'Neutral', intensity: 'Low', confidence: 0.8, cue: 'Face stayed at rest while looking' },
+  'P-4106': { label: 'Delight', intensity: 'Medium', confidence: 0.86, cue: 'Wide smile and a slight lean in' },
+  'P-4107': { label: 'Neutral', intensity: 'Low', confidence: 0.77, cue: 'No change from the resting face' },
+  'P-4108': { label: 'Interest', intensity: 'Medium', confidence: 0.75, cue: 'Brows raised slightly and the gaze held' },
+  'P-4109': { label: 'Delight', intensity: 'Low', confidence: 0.83, cue: 'Corners of the mouth lifted briefly' },
+  'P-4110': { label: 'Interest', intensity: 'Medium', confidence: 0.74, cue: 'Head tilted and a long look at the image' },
+  'P-4111': { label: 'Neutral', intensity: 'Low', confidence: 0.82, cue: 'Calm face, eyes moving over the image' },
+  'P-4112': { label: 'Delight', intensity: 'Medium', confidence: 0.81, cue: 'A pleased smile and a nod' },
+  'P-4113': { label: 'Neutral', intensity: 'Low', confidence: 0.79, cue: 'Flat face and a quick glance away' },
+  'P-4114': { label: 'Doubt', intensity: 'Low', confidence: 0.7, cue: 'Lips pressed and a small shrug' },
+  'P-4115': { label: 'Neutral', intensity: 'Low', confidence: 0.84, cue: 'Relaxed face with little movement' },
+}
+export const ICE_IMAGE_READINGS: Record<string, IceReading> = Object.fromEntries(
+  Object.entries(IMAGE_FACES).map(([id, r]) => [id, { ...r, onsetSec: ICE_READINGS[`${id}:m-concept-a`].onsetSec }]),
+)
+
 export const ICE_IDS = Object.keys(ICE_ROSTER)

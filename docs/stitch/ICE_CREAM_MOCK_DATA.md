@@ -739,3 +739,35 @@ Buttons: [Back to Codebook] on the left; "Review 4 insights" and [Continue to Re
 **Label map used on every screen**
 
 Verdicts: Consistent · Mixed · Gap · No position · Too few to read. Results: Matched · No match · Hesitant. Stance tags: For it · Against it · Just describes. Group headings: "Spoke in favour · n", "Spoke against it · n". Statuses: Suggested · Accepted · Edited · Left out · Out of date · Nothing to decide. Tension types: Between segments · Said vs locked answer · Said vs did · Said vs showed. Tension statuses: To review · Added · Dismissed · Waiting on codebook.
+
+
+## 6. Added later: the tub design photo (an image stimulus)
+
+The design above covers the three concept cards. One image stimulus was added afterwards, to show that a reaction is captured and read for a stimulus that is not a concept. It is **Tub design photo**, shown after the choosing questions, with its own guide question ("Here is the new tub design. Tell me your first reaction, before I say anything about it.", objective: "Their first reaction to the new tub design"). It is not one of the compared concepts: it has no choice task, so there is no Did, and it is never ranked against the flavours or counted in anyone's warmest first reaction. The face is read by the same rule as a concept's: the first five seconds after it is shown, before the person speaks, video only, "reads as". "Said" is people coded "Likes the tub design". Faces are for the 15 people on video.
+
+| ID | Segment | Media | Coded as | First reaction at the image |
+|---|---|---|---|---|
+| P-4101 | Adult without children | Video | Likes the tub design | Delight · Medium |
+| P-4102 | Parent | Video | Likes the tub design | Interest · Medium |
+| P-4103 | Parent | Video | Likes the tub design | Delight · Medium |
+| P-4104 | Adult without children | Video | Likes the tub design | Interest · Low |
+| P-4105 | Parent | Video | Finds the tub plain | Neutral · Low |
+| P-4106 | Adult without children | Video | Likes the tub design | Delight · Medium |
+| P-4107 | Adult without children | Video | Finds the tub plain | Neutral · Low |
+| P-4108 | Parent | Video | Likes the tub design | Interest · Medium |
+| P-4109 | Adult without children | Video | Likes the tub design | Delight · Low |
+| P-4110 | Adult without children | Video | Likes the tub design | Interest · Medium |
+| P-4111 | Parent | Video | — | Neutral · Low |
+| P-4112 | Adult without children | Video | Likes the tub design | Delight · Medium |
+| P-4113 | Parent | Video | Finds the tub plain | Neutral · Low |
+| P-4114 | Adult without children | Video | Finds the tub plain | Doubt · Low |
+| P-4115 | Adult without children | Video | — | Neutral · Low |
+| P-4116 | Parent | Audio-only | Likes the tub design | audio-only, not read |
+| P-4117 | Adult without children | Audio-only | Likes the tub design | audio-only, not read |
+| P-4118 | Adult without children | Audio-only | — | audio-only, not read |
+| P-4119 | Parent | Audio-only | — | audio-only, not read |
+| P-4120 | Adult without children | Audio-only | Likes the tub design | audio-only, not read |
+
+**Totals.** Said something positive: 12 of 20 people (the code "Likes the tub design"; "Finds the tub plain" is a Suggested code for 4 people). Warm first reaction (Delight or Interest at 0.6 or more): 9 of 15 people on video (P-4101, P-4102, P-4103, P-4104, P-4106, P-4108, P-4109, P-4110, P-4112). Match: Agrees (12 of 20 and 9 of 15 are the same share).
+
+**Line (AI-generated):** "12 of 20 said something positive about the tub design, and it drew the warmest first reaction for 9 of 15 on video."

@@ -10,6 +10,8 @@ const cb = await m('/src/state/codebook.ts'), ms = await m('/src/mock/signals.ts
 const mc = await m('/src/mock/concepts.ts'), em = await m('/src/mock/emotion.ts'), dl = await m('/src/config/delivery.ts'), sa = await m('/src/mock/studyAnalysis.ts'), sp = await m('/src/state/speech.ts')
 const sess = await m('/src/mock/sessions.ts'), sv = await m('/src/mock/surveys.ts')
 
+// Codes added to the seed after docs/stitch/ICE_CREAM_MOCK_DATA.md was written, so the file does not list them.
+const ADDED_AFTER_FILE = ['ic-tub-like']
 const failures = []
 let n = 0
 const ok = (label, cond, detail) => { n++; if (!cond) failures.push(detail === undefined ? label : `${label} (${typeof detail === 'string' ? detail : JSON.stringify(detail)})`) }
@@ -74,7 +76,8 @@ const themeRows = tableAfter('### 1.1 The table').map(([name, codes, said, , ver
 for (const row of themeRows) {
   const t = themes.find((x) => x.name === row.name)
   if (!t) { ok(`theme “${row.name}” exists`, false); continue }
-  if (row.name === 'Not in a theme') { ok(`Not in a theme: ${row.codes} codes, no verdict, no insight`, t.codes.length === row.codes && !t.insight); continue }
+  // The design data predates the tub design photo: its accepted code (Likes the tub design) is in no theme, so Not in a theme holds one more than the file lists.
+  if (row.name === 'Not in a theme') { ok(`Not in a theme: ${row.codes} codes from the file plus ${ADDED_AFTER_FILE.length} added after it, no verdict, no insight`, t.codes.length === row.codes + ADDED_AFTER_FILE.length && !t.insight); continue }
   ok(`${row.name}: ${row.codes} codes, said by ${row.said} of 20, verdict ${row.verdict}, and the file’s insight line`, t.codes.length === row.codes && t.people === row.said && VL[t.fit.pattern] === row.verdict && t.insight.sentence === row.insight, [t.codes.length, t.people, VL[t.fit.pattern], t.insight?.sentence])
 }
 // The moments each theme panel shows (who, when, what they said, the result, the reason) are the real ones.
@@ -101,7 +104,7 @@ for (const e of codeExpectations) {
   const same = c.people === e.said && stood === e.standout
   ok(`code ${e.name}: ${e.said} of 20, ${e.standout}, ${e.verdict}, ${e.stance}`, same && verdict === e.verdict && STANCE_WORD[sp.codeStance(doc, c.code.id)] === e.stance, [c.people, stood, verdict])
 }
-ok('the accepted codes are the 16 the file lists plus “Would buy Mango Lassi first” (in the file’s Not in a theme table), and nothing else', doc.codes.filter((c) => c.status === 'Accepted').length === 17 && doc.codes.filter((c) => c.status === 'Accepted').every((c) => allCodes.some((x) => x.code.id === c.id)))
+ok('the accepted codes are the 16 the file lists plus “Would buy Mango Lassi first” (in the file’s Not in a theme table), plus the code added after the file (Likes the tub design), and nothing else', doc.codes.filter((c) => c.status === 'Accepted').length === 17 + ADDED_AFTER_FILE.length && doc.codes.filter((c) => c.status === 'Accepted').every((c) => ADDED_AFTER_FILE.includes(c.id) || allCodes.some((x) => x.code.id === c.id)))
 ok('the seed holds no stance corrections: P-4120 is in “Would buy Cookie Dough Crunch first” as For it, so the code has the 7 who said Cookie first', !doc.stanceFixes && !doc.log.some((l) => /stance corrected/i.test(l.action)) && allCodes.find((c) => c.code.id === 'ic-pick-cookie').people === 7 && allCodes.find((c) => c.code.id === 'ic-pick-cookie').reads.find((r) => r.participantId === 'P-4120').fit === 'Matches')
 
 {

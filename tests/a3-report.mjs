@@ -34,11 +34,11 @@ const conceptNow = (key) => cn.conceptRows(cb.getCodebook(STUDY), basis).rows.fi
 // ═══ the starting point, default mode ═══
 fresh()
 const d0 = model()
-ok('Ice Cream has 12 blocks in the default mode', d0.blocks.length === 12 && d0.counts.total === 12, d0.blocks.map((b) => b.id))
-ok('blocks come in the specified order: summary, concepts, 7 questions in guide order, sounded, tensions, thin', d0.blocks.map((b) => b.id).join() === 'exec,concepts,q:iq-habit,q:iq-choose,q:iq-pick,q:iq-stop,q:iq-price,q:iq-when,q:iq-change,sounded,tensions,thin', d0.blocks.map((b) => b.id))
-ok('nothing is seeded as approved: 0 of 12 approved, 12 to review', d0.counts.approved === 0 && d0.counts.toReview === 12 && d0.counts.undecided === 12 && !d0.counts.ready, d0.counts)
-ok('question blocks are headed by the real guide question and numbered 1 to 7', d0.blocks.filter((b) => b.kind === 'question').map((b) => b.number).join() === '1,2,3,4,5,6,7' && d0.blocks.find((b) => b.id === 'q:iq-pick').title === 'Which of these three would you buy first, and why?')
-ok('strengths: Weak is shown as Thin, Unanswered stays Unanswered, nothing is called Moderate', d0.blocks.filter((b) => b.strength).map((b) => b.strength.label).join() === 'Strong,Strong,Strong,Strong,Thin,Unanswered,Strong')
+ok('Ice Cream has 13 blocks in the default mode', d0.blocks.length === 13 && d0.counts.total === 13, d0.blocks.map((b) => b.id))
+ok('blocks come in the specified order: summary, concepts, 8 questions in guide order, sounded, tensions, thin', d0.blocks.map((b) => b.id).join() === 'exec,concepts,q:iq-habit,q:iq-choose,q:iq-pick,q:iq-stop,q:iq-price,q:iq-when,q:iq-tub,q:iq-change,sounded,tensions,thin', d0.blocks.map((b) => b.id))
+ok('nothing is seeded as approved: 0 of 13 approved, 13 to review', d0.counts.approved === 0 && d0.counts.toReview === 13 && d0.counts.undecided === 13 && !d0.counts.ready, d0.counts)
+ok('question blocks are headed by the real guide question and numbered 1 to 8', d0.blocks.filter((b) => b.kind === 'question').map((b) => b.number).join() === '1,2,3,4,5,6,7,8' && d0.blocks.find((b) => b.id === 'q:iq-pick').title === 'Which of these three would you buy first, and why?')
+ok('strengths: Weak is shown as Thin, Unanswered stays Unanswered, nothing is called Moderate', d0.blocks.filter((b) => b.strength).map((b) => b.strength.label).join() === 'Strong,Strong,Strong,Strong,Thin,Unanswered,Strong,Strong')
 ok('the pack mapping agrees with the guide’s own covers tags, question by question', (() => {
   const objs = Object.fromEntries(seed.guide.guide.sections.flatMap((s) => s.questions).filter((q) => q.covers.length).map((q) => [q.text, q.covers[0]]))
   return cb.questionsOfStudy(STUDY).every((q) => packs.reportPackOf(STUDY).questionObjective[q.id] === objs[q.text])
@@ -57,12 +57,12 @@ ok('the pack mapping agrees with the guide’s own covers tags, question by ques
   fresh()
   update((d) => cb.leaveOutInsight(d, { id: 't-familiar', name: 'x' }, themeNow('t-familiar').now, WHO, 'no'))
   const mm = model()
-  ok('a theme insight that is Left out is not used, and its block goes away when none is left', !mm.accepted.themes.length && !mm.blocks.some((b) => b.id === 'sounded') && mm.counts.total === 11)
+  ok('a theme insight that is Left out is not used, and its block goes away when none is left', !mm.accepted.themes.length && !mm.blocks.some((b) => b.id === 'sounded') && mm.counts.total === 12)
   update((d) => cb.leaveOutInsight(d, { id: 'concept:m-concept-c', name: 'x' }, conceptNow('concept:m-concept-c').now, WHO))
-  ok('a concept line that is Left out is not used, and Concept results goes away when none is left', !model().blocks.some((b) => b.id === 'concepts') && model().counts.total === 10)
+  ok('a concept line that is Left out is not used, and Concept results goes away when none is left', !model().blocks.some((b) => b.id === 'concepts') && model().counts.total === 11)
   update((d) => cb.dismissTension(d, { id: 'tn-cookie-locked', title: 't' }, WHO, 'no'))
   const m3 = model()
-  ok('a Dismissed tension is not used, and Tensions goes away when none is Added', !m3.blocks.some((b) => b.id === 'tensions') && m3.counts.total === 9)
+  ok('a Dismissed tension is not used, and Tensions goes away when none is Added', !m3.blocks.some((b) => b.id === 'tensions') && m3.counts.total === 10)
   ok('with nothing accepted the summary is the empty state: no findings, no firmness sentence, only the study and who took part', m3.summary.empty && m3.summary.lines.every((l) => l.part === 'study' || l.part === 'who') && m3.blocks[0].empty === true)
 }
 // Out of date is not accepted: adding a tension that touches an accepted insight makes it Out of date.
@@ -167,8 +167,8 @@ fresh()
   // The whole summary: an objective with no accepted item is named under “How firm this is”.
   fresh()
   const s = model().summary
-  ok('part D names the first two things the evidence is thin on and says how many more', s.lines.at(-1).text === 'Evidence is thin on their first reaction to each of the three new flavours, what they would expect to pay and 1 more.', s.lines.at(-1).text)
-  ok('the objectives with no accepted item (first reactions, hold-backs, when) are the unmet ones', s.unmet.map((u) => u.id).join() === 'o2,o4,o5', s.unmet)
+  ok('part D names the first two things the evidence is thin on and says how many more', s.lines.at(-1).text === 'Evidence is thin on their first reaction to each of the three new flavours, what they would expect to pay and 2 more.', s.lines.at(-1).text)
+  ok('the objectives with no accepted item (first reactions, hold-backs, when, the tub design) are the unmet ones', s.unmet.map((u) => u.id).join() === 'o2,o4,o5,o6', s.unmet)
   ok('part D is one sentence of 25 words at most', words(s.lines.at(-1).text) <= 25 && !/[.!?] [A-Z]/.test(s.lines.at(-1).text))
   ok('no thin evidence and no unmet objective: part D is left out, and it never says everything was strong', rs.firmness({ objectives: [], primaryObjective: undefined }, [{ id: 'q', label: 'Q', n: 10, of: 20, notAsked: 0 }], [], false, true) === undefined)
 }
@@ -208,7 +208,7 @@ fresh()
   ok('the sounded block ends with A2’s speech coverage line', mm.blocks.find((b) => b.id === 'sounded').footnote === 'Speech read for 20 of 20 · 5 audio-only, read on speech · 2 excluded in Review are left out')
   ok('no block shows a face reading label or a percent', mm.blocks.every((b) => b.lines.every((l) => !/%|reads? as\b/.test(l.text))))
   ok('question blocks keep only finding sentences whose codes are accepted, three at most', mm.blocks.filter((b) => b.kind === 'question').every((b) => b.lines.length <= 3) && mm.blocks.find((b) => b.id === 'q:iq-change').lines.length === 0)
-  ok('the group header line counts questions, approvals and thin ones', rb.questionGroupSummary(mm.blocks) === '7 questions · 0 approved · 2 flagged thin')
+  ok('the group header line counts questions, approvals and thin ones', rb.questionGroupSummary(mm.blocks) === '8 questions · 0 approved · 2 flagged thin')
 }
 
 // ═══ a block's decision, its fingerprint, and Out of date ═══
@@ -220,14 +220,14 @@ fresh()
   doc = rp.approveBlock(doc, concepts, WHO)
   const dec = doc.decisions.concepts
   ok('approving records who, when, which report version and the fingerprint', dec.by === 'Maya Ortiz' && !!dec.at && dec.version === 1 && dec.fingerprint === concepts.fingerprint && dec.snapshot[0].text === concepts.lines[0].text, dec)
-  ok('the block is Approved, and the counts say 1 of 12 approved, 11 to review', find('concepts').status === 'Approved' && model({}, doc).counts.approved === 1 && model({}, doc).counts.undecided === 11)
+  ok('the block is Approved, and the counts say 1 of 13 approved, 12 to review', find('concepts').status === 'Approved' && model({}, doc).counts.approved === 1 && model({}, doc).counts.undecided === 12)
   ok('approval is per block: another block is untouched', find('exec').status === 'To review')
   // An input changes: another concept line is accepted in A2.
   update((d) => cb.acceptInsight(d, { id: 'concept:m-concept-a', name: 'x' }, conceptNow('concept:m-concept-a').now, WHO))
   const after = find('concepts')
   ok('when an input changes the approved block is Out of date, never rewritten silently', after.status === 'Out of date' && after.lines.length === 2 && after.was?.length === 1 && after.was[0].text === concepts.lines[0].text, [after.status, after.was])
   ok('Out of date shows the old wording beside the new: the old line is kept, the new block has the extra line', after.was?.length === 1 && after.lines.length === 2 && after.lines.some((l) => l.text === after.was[0].text))
-  ok('the Out of date count feeds the same counter: 1 out of date, 12 undecided', model({}, doc).counts.outOfDate === 1 && model({}, doc).counts.undecided === 12)
+  ok('the Out of date count feeds the same counter: 1 out of date, 13 undecided', model({}, doc).counts.outOfDate === 1 && model({}, doc).counts.undecided === 13)
   doc = rp.approveBlock(doc, after, WHO)
   ok('re-approving records the new fingerprint and the block is Approved again', find('concepts').status === 'Approved' && doc.decisions.concepts.fingerprint === after.fingerprint && doc.log[0].action === 'Re-approved')
   // Leave out.
@@ -267,7 +267,7 @@ fresh()
   ok('it accepts the 3 theme insights and the 3 concept lines, and only those', r.themesAccepted.join() === 't-familiar,t-family,t-curious' && r.conceptsAccepted.join() === 'concept:m-concept-a,concept:m-concept-b,concept:m-concept-c', r)
   ok('the Waiting card stays Waiting and no codebook item is touched', sg.tensionsOf(after, basis).find((t) => t.id === 'tn-price-survey').status === 'Suggested' && JSON.stringify(after.codes.map((c) => [c.id, c.status])) === codesBefore)
   ok('nothing is Out of date at the end: every insight and every concept line is Accepted', sg.themeSignals(after, basis).filter((t) => ['t-familiar', 't-family', 't-curious'].includes(t.id)).every((t) => t.decision.status === 'Accepted') && cn.conceptRows(after, basis).rows.every((x) => x.decision.status === 'Accepted'))
-  ok('fixture mode: still 12 blocks, with 3 concept bullets, 3 theme bullets, 4 tension bullets, all To review', mm.counts.total === 12 && mm.blocks.find((b) => b.id === 'concepts').lines.length === 3 && mm.blocks.find((b) => b.id === 'sounded').lines.length === 3 && mm.blocks.find((b) => b.id === 'tensions').lines.length === 4 && mm.counts.toReview === 12)
+  ok('fixture mode: still 13 blocks, with 3 concept bullets, 3 theme bullets, 4 tension bullets, all To review', mm.counts.total === 13 && mm.blocks.find((b) => b.id === 'concepts').lines.length === 3 && mm.blocks.find((b) => b.id === 'sounded').lines.length === 3 && mm.blocks.find((b) => b.id === 'tensions').lines.length === 4 && mm.counts.toReview === 13)
   ok('fixture summary: 8 sentences, 120 to 220 words, nothing blocked, firmness still the same', mm.summary.lines.length === 8 && mm.summary.words >= 120 && mm.summary.words <= 220 && mm.summary.blocked.length === 0, [mm.summary.lines.length, mm.summary.words])
   const again = fx.applyA2Accepted(STUDY, basis, 'Maya Ortiz')
   ok('running the fixture again changes nothing', again.tensionsAdded.length + again.themesAccepted.length + again.conceptsAccepted.length === 0, again)

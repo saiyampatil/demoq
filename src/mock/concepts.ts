@@ -15,7 +15,7 @@ import { findReviewRecord } from './review'
 import { r1 } from './seed'
 import { momentPoints, sessionOfParticipant } from './signals'
 import { NOT_SEEN } from './signalKit'
-import { ICE_ROSTER } from './iceCream/target'
+import { ICE_IMAGE_ID, ICE_IMAGE_READINGS, ICE_ROSTER } from './iceCream/target'
 
 export type ConceptDef = {
   /** The moment ID of its first reaction: m-concept-a, m-concept-b, m-concept-c. */
@@ -27,11 +27,30 @@ export type ConceptDef = {
   codeId: string
 }
 
+/**
+ * A single stimulus that is not one of the compared concepts: an image (later a video). It has no choice, so it is never ranked against the concepts and
+ * is not part of anyone's warmest reaction. Said is people who said something positive about it (its code); Showed is the warm first reactions.
+ */
+export type StimulusDef = {
+  id: string
+  kind: 'image'
+  /** The name the stimulus has in the guide and on a session record. */
+  name: string
+  /** How a sentence calls it: "the tub design". */
+  short: string
+  /** The code that says people were positive about it. */
+  codeId: string
+  /** The first reaction read at its reveal, by participant. Absent for anyone not on video. */
+  reading: (participantId: string) => { label: Emotion; intensity: Intensity; confidence: number; cue: string; onsetSec: number } | undefined
+}
+
 export type ChoiceTask = { question: string; /** Each person's pick, by participant. A person with no entry did not complete it. */ picks: Record<string, string> }
 
 export type ConceptStudy = {
   studyId: string
   concepts: ConceptDef[]
+  /** Stimuli shown outside the compared set. */
+  stimuli?: StimulusDef[]
   choice?: ChoiceTask
   /** Participants who did not consent to a face reading. They are read on speech only, like audio-only people. */
   noFaceConsent: string[]
@@ -77,6 +96,16 @@ registerConceptStudy({
     // Set in iceCream/target.ts, from the design data: Caramel 10, Mango 3, Cookie 7.
     picks: Object.fromEntries(Object.entries(ICE_ROSTER).map(([id, p]) => [id, p.did])),
   },
+  stimuli: [
+    {
+      id: ICE_IMAGE_ID,
+      kind: 'image',
+      name: 'Tub design photo',
+      short: 'the tub design',
+      codeId: 'ic-tub-like',
+      reading: (participantId) => ICE_IMAGE_READINGS[participantId],
+    },
+  ],
   noFaceConsent: [],
 })
 
@@ -131,6 +160,25 @@ function read(study: ConceptStudy, participantId: string, conceptId: string): Re
   // The reading must fall before they speak. A hand-set onset that would land after it is moved to just before.
   const onsetSec = r1(Math.max(0.2, Math.min(face.onsetSec, windowSec * 0.85)))
   return { participantId, conceptId, sessionId, label: face.emotion, intensity: face.intensity, confidence: face.confidence, cue: face.cue, onsetSec, speechStartSec, windowSec, revealAtSec }
+}
+
+/**
+ * The first reaction a person showed at a single stimulus's reveal, by the same rule as a concept's: only on video, only with consent, only in the first
+ * five seconds, before they speak, and never for someone who did not see it. Undefined otherwise.
+ */
+export function stimulusReading(studyId: string, participantId: string, stimulusId: string): RevealReading | undefined {
+  const study = conceptStudyOf(studyId)
+  const def = study?.stimuli?.find((x) => x.id === stimulusId)
+  if (!study || !def || !hasVideo(participantId) || study.noFaceConsent.includes(participantId)) return undefined
+  const face = def.reading(participantId)
+  const sessionId = sessionOfParticipant(participantId)
+  const revealAtSec = findReviewRecord(sessionId)?.stimuli.find((x) => x.name === def.name)?.shownAtSec
+  if (!face || revealAtSec === undefined) return undefined
+  // As at a concept: the person starts to speak a little after their face first moved.
+  const speechStartSec = r1(face.onsetSec + 0.35)
+  const windowSec = Math.min(CONCEPTS.windowSec, speechStartSec)
+  const onsetSec = r1(Math.max(0.2, Math.min(face.onsetSec, windowSec * 0.85)))
+  return { participantId, conceptId: stimulusId, sessionId, label: face.label, intensity: face.intensity, confidence: face.confidence, cue: face.cue, onsetSec, speechStartSec, windowSec, revealAtSec }
 }
 
 // ─── text signals ───────────────────────────────────────────────────────────

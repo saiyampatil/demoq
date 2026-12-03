@@ -162,6 +162,7 @@ const stimuliItems: Stimulus[] = [
   { id: 'st-a', name: 'Concept A: Salted Caramel Swirl', kind: 'concept', detail: '1 page', text: 'Vanilla ice cream ribboned with buttery salted caramel. Sweet first, with a pinch of sea salt at the end.', active: true, addedAt: '2026-09-22T10:00:00-04:00', addedBy: maya },
   { id: 'st-b', name: 'Concept B: Mango Lassi', kind: 'concept', detail: '1 page', text: 'Creamy yogurt-style ice cream blended with ripe mango and a hint of cardamom. Inspired by the Indian drink.', active: true, addedAt: '2026-09-22T10:02:00-04:00', addedBy: maya },
   { id: 'st-c', name: 'Concept C: Cookie Dough Crunch', kind: 'concept', detail: '1 page', text: 'Cookie dough ice cream with crunchy chocolate cookie pieces and chocolate chips in every spoonful.', active: true, addedAt: '2026-09-22T10:04:00-04:00', addedBy: maya },
+  { id: 'st-i', name: 'Tub design photo', kind: 'image', detail: 'JPG, 1.4 MB', active: true, addedAt: '2026-09-22T10:06:00-04:00', addedBy: maya },
   { id: 'st-v', name: 'Tub reveal, 15 seconds', kind: 'video', detail: 'MP4, 4.8 MB', active: false, addedAt: '2026-09-22T10:10:00-04:00', addedBy: maya },
   surveyItem('st-sv-reaction', ICE_SURVEYS.reaction, '2026-09-22T10:15:00-04:00', 'PulseAI'),
   surveyItem('st-sv-occasion', ICE_SURVEYS.occasion, '2026-09-22T10:16:00-04:00', 'PulseAI'),
@@ -176,6 +177,7 @@ function iceGuideContent(): Guide {
     { id: 'o3', text: 'Which flavour they would buy first, and why' },
     { id: 'o4', text: 'What would hold them back, including what they would expect to pay' },
     { id: 'o5', text: 'When and with whom they would eat it' },
+    { id: 'o6', text: 'Their first reaction to the new tub design' },
   ]
   const fu = 2
   const intro = [
@@ -191,6 +193,10 @@ function iceGuideContent(): Guide {
   stimuliItems
     .filter((s) => s.kind === 'concept' && s.active)
     .forEach((s) => reactions.push(q(`Here is ${s.name}. Tell me your first reaction, before I say anything about it.`, { mandatory: true, stimulusId: s.id, probes: ['What stands out to you?', 'Is anything unclear?'], banned: ['Don’t you think this sounds delicious?'], covers: ['o2'], maxFollowUps: fu })))
+  // The image has its own short section after the choosing questions, with the same rule: the reaction is asked for before any explanation.
+  const tub: Question[] = stimuliItems
+    .filter((s) => s.kind === 'image' && s.active)
+    .map((s) => q('Here is the new tub design. Tell me your first reaction, before I say anything about it.', { mandatory: true, stimulusId: s.id, probes: ['What stands out to you?', 'Does it make you want to pick it up?'], banned: ['Don’t you think it looks great?'], covers: ['o6'], maxFollowUps: fu }))
   const choosing = [
     q('Which of these three would you buy first, and why?', { mandatory: true, probes: ['What puts the others behind it?', 'Who would you buy it for?'], banned: ['Salted caramel is the best one, isn’t it?'], covers: ['o3'], maxFollowUps: fu }),
     q('Now a short survey on screen, “Flavour reaction”. Please answer each question as it appears.', { mandatory: true, surveyId: 'st-sv-reaction', covers: ['o3'] }),
@@ -208,9 +214,9 @@ function iceGuideContent(): Guide {
   const compare = choosing[0]
   compare.branch = { ifQuestionId: reactions[0].id, answer: 'None of them appeal', action: 'skip-to', targetId: reflection[0].id }
 
-  const minutes = [2, 6, 8, 5, 3, 1]
-  const titles = ['Intro', 'How they buy ice cream', 'First reactions', 'Choosing', 'Reflection', 'Wrap-up']
-  const sections: GuideSection[] = [intro, buying, reactions, choosing, reflection, wrap].map((qs, n) => ({ id: uid('s'), title: titles[n], minutes: minutes[n], questions: qs, origin: 'ai' as const }))
+  const minutes = [2, 5, 8, 5, 2, 2, 1]
+  const titles = ['Intro', 'How they buy ice cream', 'First reactions', 'Choosing', 'The tub design', 'Reflection', 'Wrap-up']
+  const sections: GuideSection[] = [intro, buying, reactions, choosing, tub, reflection, wrap].map((qs, n) => ({ id: uid('s'), title: titles[n], minutes: minutes[n], questions: qs, origin: 'ai' as const }))
   return {
     sections,
     objectives,
@@ -281,7 +287,7 @@ const REPLACEMENTS = { 'P-4121': 'P-4112', 'P-4122': 'P-4119' }
 const ICE_PACK: ReviewPack = {
   seeds: ICE_SEED_SESSIONS,
   guide: 'Guide v2',
-  stimuli: stimuliItems.filter((s) => s.kind === 'concept' && s.active).map((s) => ({ name: s.name, version: 'v1', kind: 'Concept card' as const })),
+  stimuli: stimuliItems.filter((s) => (s.kind === 'concept' || s.kind === 'image') && s.active).map((s) => (s.kind === 'image' ? { name: s.name, version: 'v1', kind: 'Image' as const, atFraction: 0.86 } : { name: s.name, version: 'v1', kind: 'Concept card' as const })),
   surveys: [ICE_SURVEYS.reaction, ICE_SURVEYS.occasion],
   questions: [
     'Walk me through the last time you bought a tub of ice cream.',

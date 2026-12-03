@@ -173,7 +173,8 @@ export type ReviewPack = {
   seeds: SeedSession[]
   /** The guide version the interviews ran from, as it reads on a session. */
   guide: string
-  stimuli: { name: string; version: string; kind: StimulusCard['kind'] }[]
+  /** `atFraction` is how far into the interview it is shown. Without it, stimuli are spaced from 30% on, 20% apart. */
+  stimuli: { name: string; version: string; kind: StimulusCard['kind']; atFraction?: number }[]
   /** The surveys the guide runs, in order. Each session answers every question. */
   surveys: SurveyDef[]
   questions: string[]
@@ -258,7 +259,7 @@ function build(seed: SeedSession, pack: ReviewPack): ReviewSession {
   }
 
   const hasStimFlag = flagTypes.includes('Incorrect stimulus presentation')
-  const stimuli: StimulusCard[] = pack.stimuli.map((s, i) => ({ ...s, shownAtSec: atOf(idxFor(total * (0.3 + i * 0.2), 'AI')), status: 'Loaded' as StimulusStatus }))
+  const stimuli: StimulusCard[] = pack.stimuli.map(({ atFraction, ...s }, i) => ({ ...s, shownAtSec: atOf(idxFor(total * (atFraction ?? 0.3 + i * 0.2), 'AI')), status: 'Loaded' as StimulusStatus }))
   if (hasStimFlag) stimuli[1].status = id === pack.sample ? 'Fallback used' : parseInt(id.slice(2), 10) % 2 ? 'Failed' : 'Fallback used'
 
   // The other flags sit at fixed points in the interview, clear of the stimulus (at about half way).

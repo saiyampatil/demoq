@@ -49,6 +49,14 @@ export const ICE_QUESTIONS: CodeQuestion[] = [
     // An optional question: the agent dropped it when time ran short.
     skipped: ['P-4102', 'P-4108', 'P-4111', 'P-4113', 'P-4116'].map((participantId) => ({ participantId, why: 'Optional question, not asked' })),
   },
+  {
+    id: 'iq-tub',
+    label: 'How they reacted to the tub design',
+    text: 'Here is the new tub design. Tell me your first reaction, before I say anything about it.',
+    section: 'The tub design',
+    fraction: 0.87,
+    skipped: [],
+  },
   { id: 'iq-change', label: 'What they would change', text: 'If you could change one thing about the flavour you liked best, what would it be?', section: 'Reflection', fraction: 0.9, skipped: [] },
 ]
 
@@ -508,6 +516,46 @@ const DRAFTS: Draft[] = [
       ['P-4115', 'I’d make it less sweet. That’s the only thing.'],
       ['P-4116', 'Less sweet, and I’d probably buy it every week.'],
       ['P-4118', 'Make it a bit less sugary and I’m sold.'],
+    ],
+  },
+  // How they reacted to the tub design
+  {
+    id: 'ic-tub-like',
+    name: 'Likes the tub design',
+    definition: 'Said something positive about how the tub looks.',
+    questionId: 'iq-tub',
+    isNew: false,
+    status: 'Accepted',
+    confidence: 0.86,
+    decided: { by: maya, at: '2026-10-22T15:30:00-04:00' },
+    quotes: [
+      ['P-4101', 'Nice. The new tub looks fresh, I’d pick that up.'],
+      ['P-4102', 'That’s a good-looking tub. The kids would grab it.'],
+      ['P-4103', 'Oh, that’s bright. It stands out on the shelf.'],
+      ['P-4104', 'Clean and simple. I like it.'],
+      ['P-4106', 'It looks premium without being fussy.'],
+      ['P-4108', 'Love the look. It looks like a treat.'],
+      ['P-4109', 'That looks different from the usual tubs. Good.'],
+      ['P-4110', 'Nice, the flavour names are easy to read.'],
+      ['P-4112', 'Looks modern. I’d notice it in the freezer aisle.'],
+      ['P-4116', 'It looks lovely, bright and friendly.'],
+      ['P-4117', 'Simple and clear. I like that.'],
+      ['P-4120', 'That’s a nice tub. Easy to spot.'],
+    ],
+  },
+  {
+    id: 'ic-tub-plain',
+    name: 'Finds the tub plain',
+    definition: 'Said the tub looks ordinary or would not stand out.',
+    questionId: 'iq-tub',
+    isNew: true,
+    status: 'Suggested',
+    confidence: 0.72,
+    quotes: [
+      ['P-4105', 'It’s fine. A bit plain for me.'],
+      ['P-4107', 'Not much to look at. It looks like every other tub.'],
+      ['P-4113', 'Plain. I’d walk past it.'],
+      ['P-4114', 'It’s okay, but nothing stands out.'],
     ],
   },
   {

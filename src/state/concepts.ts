@@ -10,7 +10,8 @@
 // Faces are read only in the first five seconds after the reveal, before the person speaks, and only here. They play no part in a theme.
 
 import { CONCEPTS } from '@/config/concepts'
-import { EARLY_MENTION, conceptStudyOf, revealReading, sawConcept, type ConceptDef, type RevealReading } from '@/mock/concepts'
+import { EARLY_MENTION, conceptStudyOf, revealReading, sawConcept, stimulusReading, type ConceptDef, type RevealReading, type StimulusDef } from '@/mock/concepts'
+import { NOT_SEEN } from '@/mock/signalKit'
 import { hasVideo, type Emotion, type Intensity } from '@/mock/emotion'
 import { liveExcerpts, peopleOf, relatedAddedTensions, type Basis, type CodebookDoc } from './codebook'
 import { hash } from './hash'
@@ -277,4 +278,65 @@ export function textSignalsOf(code: { id: string; excerpts: string[]; questionId
   const raised = people.filter((p) => `${p}|${code.id}` in EARLY_MENTION)
   void doc
   return { hedged: { n: hedged.length, of: people.length, who: hedged }, raised: { n: raised.length, of: people.length, who: raised } }
+}
+
+
+// ─── a single stimulus: an image shown outside the compared concepts ────────
+
+/**
+ * What people said and showed at one stimulus that is not a competing concept, such as the tub design photo. It is never ranked against the concepts and
+ * never part of anyone's warmest reaction (so the three flavours' numbers are what they were). There is no choice, so there is no Did.
+ *   Said    people who said something positive about it (its accepted code), of the people who saw it.
+ *   Showed  people on video, with consent, whose first reaction in the first five seconds read Delight or Interest at 0.6 or more, of the people on video
+ *           who saw it. Greyed under CONCEPTS.showedMinVideo people. Audio-only people are never read.
+ *   Match   Differs when the two shares are CONCEPTS.differs.minSpread apart or more, otherwise Agrees. Not enough when Showed is greyed or Said is missing.
+ */
+export type StimulusResult = { id: string; name: string; short: string; kind: StimulusDef['kind']; saw: number; said?: Measure; showed: Measure & { greyed: boolean }; spread: number; match: Match }
+
+export function computeStimulus(def: StimulusDef, studyId: string, doc: CodebookDoc, basis: Basis): StimulusResult {
+  const study = conceptStudyOf(studyId)!
+  const saw = [...basis.participants].filter((p) => !(NOT_SEEN[def.id] ?? []).includes(p)).sort()
+  const code = doc.codes.find((c) => c.id === def.codeId)
+  const said: Measure | undefined = code && code.status === 'Accepted' ? (() => { const who = peopleOf(code, basis); return { n: saw.filter((p) => who.has(p)).length, of: saw.length } })() : undefined
+  const pool = saw.filter((p) => hasVideo(p) && !study.noFaceConsent.includes(p))
+  const warm = pool.filter((p) => { const r = stimulusReading(studyId, p, def.id); return !!r && (CONCEPTS.warmLabels as readonly string[]).includes(r.label) && r.confidence >= CONCEPTS.minConfidence })
+  const showed = { n: warm.length, of: pool.length, greyed: pool.length < CONCEPTS.showedMinVideo }
+  const spread = said ? Math.abs(share(said) - share(showed)) : 0
+  const match: Match = !said || showed.greyed ? 'Not enough' : spread >= CONCEPTS.differs.minSpread ? 'Differs' : 'Agrees'
+  return { id: def.id, name: def.name, short: def.short, kind: def.kind, saw: saw.length, ...(said ? { said } : {}), showed, spread, match }
+}
+
+/** One sentence, two figures, each with its own base. Null when Said is missing or Showed is greyed. */
+export function stimulusLine(r: StimulusResult): string | null {
+  if (!r.said || r.showed.greyed) return null
+  const f = (m: Measure) => `${m.n} of ${m.of}`
+  const c = Math.abs(share(r.said) - share(r.showed)) < CONCEPTS.similar ? 0 : Math.sign(share(r.said) - share(r.showed))
+  const it = r.short
+  if (c > 0) return `${f(r.said)} said something positive about ${it}, but it drew the warmest first reaction for only ${f(r.showed)} on video.`
+  if (c < 0) return `${it.charAt(0).toUpperCase()}${it.slice(1)} drew the warmest first reaction for ${f(r.showed)} on video, more than the ${f(r.said)} who said something positive about it.`
+  return `${f(r.said)} said something positive about ${it}, and it drew the warmest first reaction for ${f(r.showed)} on video.`
+}
+
+export function stimulusNow(r: StimulusResult, sentence: string | null): InsightNow {
+  const m = r.said ?? r.showed
+  const text = sentence ?? ''
+  return { text, fingerprint: hash(JSON.stringify({ i: r.id, s: r.said ?? null, h: [r.showed.n, r.showed.of, r.showed.greyed], t: text })), snap: { n: m.n, of: m.of, verdict: r.match, text } }
+}
+
+export type StimulusRow = StimulusResult & { key: string; line: string | null; now: InsightNow; decision: ReturnType<typeof insightStatus>; def: StimulusDef; readings: RevealReading[] }
+
+/** Every single stimulus of a study with its line and where the Researcher's decision on it stands (doc.insights, keyed "stimulus:{id}"). */
+export function stimulusRows(doc: CodebookDoc, basis: Basis): StimulusRow[] {
+  const study = conceptStudyOf(doc.studyId)
+  return (study?.stimuli ?? []).map((def): StimulusRow => {
+    const r = computeStimulus(def, doc.studyId, doc, basis)
+    const line = stimulusLine(r)
+    const base = stimulusNow(r, line)
+    const related = relatedAddedTensions(doc, [def.codeId])
+    const now = related.length ? { ...base, fingerprint: hash(`${base.fingerprint}|${related.join()}`) } : base
+    const key = `stimulus:${def.id}`
+    // Warmest first, as on a concept: Delight above Interest, then stronger, then more sure.
+    const readings = [...basis.participants].flatMap((p) => { const x = stimulusReading(doc.studyId, p, def.id); return x ? [x] : [] }).sort((a, b) => (LABEL_RANK[b.label] ?? 0) - (LABEL_RANK[a.label] ?? 0) || INTENSITY_RANK[b.intensity] - INTENSITY_RANK[a.intensity] || b.confidence - a.confidence || a.participantId.localeCompare(b.participantId))
+    return { ...r, key, line, now, decision: insightStatus(doc.insights?.[key], now), def, readings }
+  })
 }

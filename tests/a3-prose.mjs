@@ -65,7 +65,7 @@ const figuresIn = (ls) => ls.reduce((c, l) => c + rs.figureCount(l.text), 0)
   ok('default: fewer accepted items, so a shorter summary, within the hard cap', s.words < rp.PROSE_SUMMARY.aim[0] && s.words <= rp.PROSE_SUMMARY.cap, s.words)
   const study = text(part('study'))
   ok('the study: client and decision, what was tested with N, mode and groups, what each person did', study === 'Scoop & Co is deciding which of three new tub ice cream flavours to pick first for a spring launch. The study tested Salted Caramel Swirl, Mango Lassi and Cookie Dough Crunch with 20 people in AI-led interviews, 8 parents and 12 adults without children. Each person gave a first reaction to all three, chose one to take home and answered two short surveys.', study)
-  ok('how firm this is: the thin questions by name, and that comparisons are directional, with no figures', text(part('firm')) === 'Two of the seven guide questions have too little evidence to report: what they would expect to pay and when they would eat it. The comparisons between groups rest on fewer than 10 people each and are directional.' && figuresIn(part('firm')) === 0, text(part('firm')))
+  ok('how firm this is: the thin questions by name, and that comparisons are directional, with no figures', text(part('firm')) === 'Two of the eight guide questions have too little evidence to report: what they would expect to pay and when they would eat it. The comparisons between groups rest on fewer than 10 people each and are directional.' && figuresIn(part('firm')) === 0, text(part('firm')))
   ok('the implications are not part of the summary', !s.lines.some((l) => /implication/i.test(l.text)))
 }
 {
