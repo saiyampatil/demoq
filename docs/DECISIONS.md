@@ -712,3 +712,8 @@ Researched other audio and transcript tools (`docs/AUDIO_SUMMARY_RESEARCH.md`) a
 - **Limits are fixed numbers** (words for an executive summary slide and for a findings column, bullets for a text slide, rows for a Sources slide), so no text box is over-full by design. Nothing can be measured without PowerPoint; see open question #315.
 - **The memo prints two quotes to a question, the deck one**, because a slide holds three and the deck would otherwise need a slide for every question.
 
+
+## Image stimulus on A2 and in the report (tub design photo)
+- A2 Concepts tab keeps its name and gains an "Other stimuli" table under the concepts and a side panel. A single stimulus has Said and Showed but no Did and no rank.
+- Its accepted line goes into the report's concepts block (after the concept lines). It is never in the concept table or chart, nor in the exec summary. Memo and deck carry it as a sentence only.
+- Face reading stays optional, cue-first, "reads as". See OPEN_QUESTIONS for the wider face-reading question.

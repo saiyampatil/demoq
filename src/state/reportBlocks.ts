@@ -175,13 +175,14 @@ export function reportModel(a: { studyId: string; doc: CodebookDoc; basis: Basis
 
   // 2. Concept results: only if the study has stimuli and a concept line is accepted.
   const concepts = concepts0
-  if (inputs.stimuli.length && accepted.concepts.length && concepts) {
+  const stimLines = accepted.stimuli ?? []
+  if (inputs.stimuli.length && (accepted.concepts.length || stimLines.length) && concepts) {
     const c = concepts.coverage
     add({
       id: 'concepts',
       kind: 'concepts',
       title: 'Concept results',
-      lines: accepted.concepts.map((x) => verbatim(`concept:${x.id.replace(/^concept:/, '')}`, x.text, 'Analysis', { type: 'concept', id: x.id.replace(/^concept:/, ''), name: x.name })),
+      lines: [...accepted.concepts, ...stimLines].map((x) => verbatim(`concept:${x.id.replace(/^concept:/, '')}`, x.text, 'Analysis', { type: 'concept', id: x.id.replace(/^concept:/, ''), name: x.name })),
       footnote: `Faces read at the reveal for ${c.read} of ${c.people} people${c.audioOnly ? ` · ${c.audioOnly} audio-only, not read` : ''}${c.noConsent ? ` · ${c.noConsent} did not consent` : ''}.`,
       defaultOpen: true,
     })

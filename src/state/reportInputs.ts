@@ -9,7 +9,7 @@ import { questionsOf } from '@/mock/codebook'
 import type { BriefDoc } from './brief'
 import type { GuideDoc } from './guide'
 import { codeThemes, peopleOf, tensionDecisions, themeCodes, type Basis, type CodebookDoc } from './codebook'
-import { conceptRows } from './concepts'
+import { conceptRows, stimulusRows } from './concepts'
 import { coverage as coverageOf, themeSignals, tensionLines, tensionsOf, type Coverage } from './signals'
 
 export type Objective = { id: string; text: string }
@@ -103,7 +103,7 @@ export type TensionFacts = { type: 'tension'; kind: string; line: { n: number; o
 
 const isAccepted = (status: string | undefined) => status === 'Accepted' || status === 'Edited'
 
-export type Accepted = { themes: Item[]; concepts: Item[]; tensions: Item[] }
+export type Accepted = { themes: Item[]; concepts: Item[]; tensions: Item[]; /** A stimulus shown on its own (the tub design photo): a line in the concepts block, never in the exec summary or the concept table. */ stimuli?: Item[] }
 
 /** Everything accepted in A2 right now. An item whose decision is Out of date, Left out, or not made is not accepted. */
 export function acceptedItems(doc: CodebookDoc, basis: Basis, inputs: Pick<ReportInputs, 'pickQuestion'>): Accepted {
@@ -165,7 +165,13 @@ export function acceptedItems(doc: CodebookDoc, basis: Basis, inputs: Pick<Repor
       facts: { type: 'tension', kind: t.kind, line: { n: lines[0].n, of: lines[0].of }, sides: t.sides.map((x) => ({ label: x.label, n: x.n, of: x.of })) },
     })
   }
-  return { themes, concepts, tensions }
+  const stimuli: Item[] = []
+  for (const r of stimulusRows(doc, basis)) {
+    const d = doc.insights?.[r.key]
+    if (!d || !isAccepted(r.decision.status)) continue
+    stimuli.push({ id: r.key, kind: 'concept', name: r.name, text: d.text, people: r.saw, gap: false, directional: false, questionIds: pick, facts: { type: 'concept', said: r.said, showed: r.showed, match: r.match } })
+  }
+  return { themes, concepts, tensions, stimuli }
 }
 
 // ─── the guide questions ────────────────────────────────────────────────────

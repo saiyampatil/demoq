@@ -101,6 +101,27 @@ cb.resetCodebook(); cb.ensureCodebook('pet-food-churn', petSeed.map((a) => a.id)
 const pdoc = cb.getCodebook('pet-food-churn')
 ok('Pet Food has no single stimulus, and its concepts are the three they were', cn.stimulusRows(pdoc, pb).length === 0 && cn.conceptRows(pdoc, pb).rows.length === 3 && !pet.seedPetFood().guide.stimuli.items.some((x) => x.kind === 'image' && x.active))
 
+// ── the report: an accepted image line sits in the concepts block, with quotes behind it, and never in the concept table or exec summary ──
+const rb = await m('/src/state/reportBlocks.ts'), ri = await m('/src/state/reportInputs.ts'), rsrc = await m('/src/state/reportSources.ts'), snap = await m('/src/state/reportSnapshot.ts')
+{
+  cb.resetCodebook(); cb.ensureCodebook(S, accepted.map((a) => a.id)); sd.ensureSeedDecisions(S, basis)
+  const d2 = cb.getCodebook(S)
+  const inp = { ...ri.reportInputs({ studyId: S, client: ice.ICE_RECORD.client, brief: seed.brief, guide: seed.guide, basis, excluded: 2 }), prose: false }
+  const mk = () => rb.reportModel({ studyId: S, doc: cb.getCodebook(S), basis, inputs: inp })
+  const stimRow = cn.stimulusRows(d2, basis)[0]
+  const before = mk().blocks.find((b) => b.kind === 'concepts')
+  ok('before it is accepted the image has no line in the concepts block', !before?.lines.some((l) => l.id.includes('stimulus:')))
+  ok('the image has a line to accept', !!stimRow.line)
+  {
+    cb.updateCodebook(S, (x) => cb.acceptInsight(x, { id: stimRow.key, name: stimRow.name }, stimRow.now, { by: 'Tester' }))
+    const after = mk().blocks.find((b) => b.kind === 'concepts')
+    const line = after?.lines.find((l) => l.id === `concept:${stimRow.key}`)
+    ok('once accepted, its line is in the concepts block with the numbers it states', !!line && /12 of 20/.test(line.text) && /9 of 15/.test(line.text), line?.text)
+    ok('quotes stand behind that line', rsrc.candidatesOf(line.source, cb.getCodebook(S), basis).length > 0)
+    ok('the exec summary does not carry the image line', !mk().blocks.find((b) => b.kind === 'exec').lines.some((l) => /tub design/.test(l.text)))
+  }
+}
+
 await vite.close()
 console.log(`${n} checks, ${failures.length} failed`)
 if (failures.length) { console.log('ICE IMAGE FAILED:'); for (const f of failures) console.log(' - ' + f); process.exit(1) }

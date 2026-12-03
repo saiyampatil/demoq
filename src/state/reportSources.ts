@@ -3,7 +3,7 @@
 // are the quotes the drawer shows, in the same order.
 import { segmentName } from '@/mock/studyAnalysis'
 import { liveExcerpts, type Basis, type CodebookDoc } from './codebook'
-import { conceptRows } from './concepts'
+import { conceptRows, stimulusRows } from './concepts'
 import type { PubQuote, PubSource } from './report'
 import { isPrintable } from './reportExportRules'
 import type { Line } from './reportLines'
@@ -46,7 +46,8 @@ export function candidatesOf(s: Line['source'], doc: CodebookDoc, basis: Basis):
   }
   if (s.type === 'concept') {
     const rows = conceptRows(doc, basis)
-    const def = rows?.defs.find((d) => d.id === s.id)
+    const stim = s.id.startsWith('stimulus:') ? stimulusRows(doc, basis).find((x) => x.key === s.id) : undefined
+    const def = stim ? stim.def : rows?.defs.find((d) => d.id === s.id)
     const code = def ? doc.codes.find((x) => x.id === def.codeId) : undefined
     return (code ? liveExcerpts(code, basis) : []).map(quoteOf)
   }

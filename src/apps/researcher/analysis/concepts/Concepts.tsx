@@ -3,20 +3,21 @@
 // The table speaks the Themes table's language (name with its line under it, fixed number columns, a verdict-like Match, a Status, an outlined
 // Accept on hover). The three measures are plain "n of N", the highest in each column bold. No bars, no colour scale.
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/Button'
 import { cn } from '@/components/cn'
 import { useToast } from '@/components/Toast'
 import { CONCEPTS } from '@/config/concepts'
 import { acceptInsight, editInsight, leaveOutInsight, setInsightNote, undoInsight } from '@/state/codebook'
 import type { Tension } from '@/state/signals'
-import type { ConceptRow, conceptRows } from '@/state/concepts'
+import { stimulusRows, type ConceptRow, type StimulusRow, type conceptRows } from '@/state/concepts'
 import type { CodebookCtx } from '../codebookCtx'
 import { InsightStatusChip } from '../themes/Bits'
 import type { Intent } from '../themes/Panels'
 import { MEASURE_WORDS, MatchChip, MeasureCell, conceptNote, rankDetail } from './Bits'
 import { ConceptLetter } from '../a2/ui'
 import { ConceptPanel } from './ConceptPanel'
+import { StimulusPanel, StimulusTable } from './StimulusSection'
 
 type Model = NonNullable<ReturnType<typeof conceptRows>>
 
@@ -47,6 +48,18 @@ export function ConceptsTab({
   const root = useRef<HTMLDivElement>(null)
   const GRID = hasChoiceTask ? WITH_DID : NO_DID
   const cur = rows.find((r) => r.id === selected)
+  // A stimulus shown on its own (the tub design photo) is listed under the concepts; picking one or the other fills the one panel.
+  const stims = useMemo(() => stimulusRows(doc, ctx.basis), [doc, ctx.basis])
+  const [stimId, setStimId] = useState<string>()
+  useEffect(() => { if (selected) setStimId(undefined) }, [selected])
+  const curStim = stims.find((r) => r.id === stimId)
+  const stimRef = (r: StimulusRow) => ({ id: r.key, name: r.name })
+  const acceptStim = (r: StimulusRow) => {
+    if (!r.line) return
+    const prev = doc.insights?.[r.key]
+    ctx.act((d) => acceptInsight(d, stimRef(r), r.now, { by: me }))
+    toast(`Accepted the line for “${r.name}”`, { label: 'Undo', onClick: () => ctx.act((d) => undoInsight(d, stimRef(r), prev, { by: me })) })
+  }
   const greyed = rows.some((r) => r.showed.greyed)
 
   // The highest share in each column, so ties are both bold. Ranks come from the logic, not from here.
@@ -143,8 +156,12 @@ export function ConceptsTab({
         </div>
       </section>
 
-      <div className="lg:sticky lg:top-20">
-        {cur ? (
+      <div className="min-w-0 lg:col-start-1"><StimulusTable rows={stims} selected={stimId} onSelect={(id) => { setStimId(id); setSelected(undefined) }} onAccept={acceptStim} /></div>
+
+      <div className="lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        {curStim ? (
+          <StimulusPanel row={curStim} studyId={ctx.studyId} onAccept={() => acceptStim(curStim)} />
+        ) : cur ? (
           <ConceptPanel key={cur.id} row={cur} def={defs.find((d) => d.id === cur.id)!} input={input} defs={defs} ctx={ctx} tensions={tensions} intent={intent} onAccept={() => accept(cur)} onEdit={(t) => edit(cur, t)} onLeaveOut={(w) => leaveOut(cur, w)} onNote={(t) => ctx.act((d) => setInsightNote(d, ref(cur), t, { by: me }))} onOpenTension={onOpenTension} />
         ) : (
           <div className="rounded-md border border-dashed border-mist-strong bg-surface px-5 py-8 text-center" data-testid="panel-empty">
